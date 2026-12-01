@@ -35,6 +35,13 @@ export async function toggleReviewLikeAction(
   const { error } = await supabase
     .from("review_likes")
     .insert({ user_id: user.id, rating_id: ratingId });
-  if (error) return { error: error.message };
+  if (error) {
+    // A double-tap can race two calls past the "existing" check above --
+    // the composite PK (user_id, rating_id) rejects the second insert with
+    // a unique violation. Treat that as "already liked" (idempotent)
+    // instead of surfacing the raw constraint error as a confusing toast.
+    if (error.code === "23505") return { liked: true };
+    return { error: error.message };
+  }
   return { liked: true };
 }

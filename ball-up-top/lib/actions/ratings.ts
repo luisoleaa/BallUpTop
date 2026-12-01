@@ -6,15 +6,12 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit } from "@/lib/rate-limit";
-
-interface LogInput {
-  rating: number;
-  review: string;
-  tags: string[];
-  live: boolean;
-}
+import { validateLogInput, type LogInput } from "@/lib/validate-log-input";
 
 export async function saveRatingAction(matchId: string, log: LogInput) {
+  const validationError = validateLogInput(log);
+  if (validationError) throw new Error(validationError);
+
   const supabase = await createClient();
   const {
     data: { user },
