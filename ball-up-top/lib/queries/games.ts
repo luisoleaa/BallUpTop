@@ -1,6 +1,7 @@
 // Server-side reads for the real historical game tables (nba_games/nfl_games/
 // mlb_games, unified via the game_search view).
 import { createClient } from "@/lib/supabase/server";
+import { etDateKey } from "@/routes/live/live";
 
 export type GameSport = "nba" | "nfl" | "mlb";
 
@@ -104,8 +105,17 @@ async function hasExtendedColumns(
     .from("game_search")
     .select("postseason")
     .limit(1);
-  extendedColumnsAvailable = !error;
-  return extendedColumnsAvailable;
+  // Only a "column does not exist" error means the migration truly hasn't
+  // been applied yet -- that's worth caching. Any other error (a network
+  // blip, a timeout) is transient and must not permanently poison the cache
+  // as "unsupported" for the rest of this instance's lifetime; leaving it
+  // null lets the next call retry.
+  if (!error) {
+    extendedColumnsAvailable = true;
+  } else if (error.code === "42703") {
+    extendedColumnsAvailable = false;
+  }
+  return extendedColumnsAvailable ?? false;
 }
 
 const BASE_COLUMNS =
@@ -181,12 +191,14 @@ export async function getOnThisDay(limit = 6): Promise<GameSearchResult[]> {
   const extended = await hasExtendedColumns(supabase);
   const columns = extended ? EXTENDED_COLUMNS : BASE_COLUMNS;
 
-  const now = new Date();
-  const [month, day, currentYear] = [
-    now.getUTCMonth(),
-    now.getUTCDate(),
-    now.getUTCFullYear(),
-  ];
+  // "Today" here means ET, not UTC -- US evenings already roll over to
+  // tomorrow's UTC date, which would otherwise flip this section to the next
+  // calendar day's games hours before local midnight for an Eastern viewer.
+  // Same reasoning as routes/live/live.ts's etDateKey, reused here.
+  const todayKey = etDateKey(new Date());
+  const currentYear = Number(todayKey.slice(0, 4));
+  const month = Number(todayKey.slice(4, 6)) - 1;
+  const day = Number(todayKey.slice(6, 8));
   const YEARS_TO_CHECK = 12;
 
   const perYear = await Promise.all(
