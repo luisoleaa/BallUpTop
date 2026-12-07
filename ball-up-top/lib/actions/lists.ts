@@ -9,6 +9,12 @@ import { checkRateLimit } from "@/lib/rate-limit";
 type ActionResult = { error: string } | { ok: true };
 type CreateResult = { error: string } | { id: string };
 
+// Postgres's unique_violation code -- raised when a concurrent request
+// (double-click, two tabs) races this one to create the same row. In that
+// case the row exists either way, so it's treated as success rather than
+// surfacing the raw constraint-violation text.
+const UNIQUE_VIOLATION_ERRCODE = "23505";
+
 type RequireUserResult =
   | { error: string }
   | { supabase: Awaited<ReturnType<typeof createClient>>; user: User };
@@ -20,7 +26,7 @@ async function requireUser(matchId?: string): Promise<RequireUserResult> {
   } = await supabase.auth.getUser();
   if (!user) {
     const from = matchId ? `/matches/${matchId}` : "/lists";
-    redirect(`/login?reason=rate&from=${encodeURIComponent(from)}`);
+    redirect(`/login?reason=lists&from=${encodeURIComponent(from)}`);
   }
 
   const { success } = await checkRateLimit("action", user.id);
@@ -142,7 +148,11 @@ export async function addToListAction(
   const { error } = await supabase
     .from("list_items")
     .insert({ list_id: listId, match_id: matchId });
-  if (error) return { error: error.message };
+  // A unique-violation here just means it's already on this list (e.g. a
+  // stale "Add" click after another tab already added it).
+  if (error && error.code !== UNIQUE_VIOLATION_ERRCODE) {
+    return { error: error.message };
+  }
 
   revalidatePath(`/lists/${listId}`);
   revalidatePath(`/matches/${matchId}`);
@@ -194,14 +204,33 @@ export async function addToWatchlistAction(
       .insert({ user_id: user.id, title: "Watchlist", is_watchlist: true })
       .select("id")
       .single();
-    if (createError) return { error: createError.message };
-    watchlist = created;
+    if (createError) {
+      // A concurrent request can also be racing to create the watchlist --
+      // this one lost the race, not failed, so re-fetch the row that won.
+      if (createError.code !== UNIQUE_VIOLATION_ERRCODE) {
+        return { error: createError.message };
+      }
+      const { data: existing } = await supabase
+        .from("lists")
+        .select("id")
+        .eq("user_id", user.id)
+        .eq("is_watchlist", true)
+        .maybeSingle();
+      if (!existing) return { error: createError.message };
+      watchlist = existing;
+    } else {
+      watchlist = created;
+    }
   }
 
   const { error } = await supabase
     .from("list_items")
     .insert({ list_id: watchlist.id as string, match_id: matchId });
-  if (error) return { error: error.message };
+  // A unique-violation here just means the match is already on the
+  // watchlist (e.g. a double-click on the watchlist CTA).
+  if (error && error.code !== UNIQUE_VIOLATION_ERRCODE) {
+    return { error: error.message };
+  }
 
   revalidatePath(`/matches/${matchId}`);
   revalidatePath("/lists");
