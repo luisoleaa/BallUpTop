@@ -99,8 +99,9 @@ async function fetchJson<T>(url: string): Promise<T> {
 
 // One fetch per league, merged here — all_live.ts sees this as a single provider.
 export async function getLiveSoccerGames(): Promise<liveGame[]> {
+  const leagueCodes = Object.keys(LEAGUES);
   const results = await Promise.allSettled(
-    Object.keys(LEAGUES).map(async (leagueCode) => {
+    leagueCodes.map(async (leagueCode) => {
       const data = await fetchJson<EspnSoccerScoreboard>(
         `${ESPN_SOCCER}/${leagueCode}/scoreboard`,
       );
@@ -109,6 +110,15 @@ export async function getLiveSoccerGames(): Promise<liveGame[]> {
         .filter((g) => g != null);
     }),
   );
+  // A per-league failure is otherwise invisible -- see all_live.ts's
+  // logRejected for why this matters (the 10/13/2026 ESPN range-query bug).
+  results.forEach((r, i) => {
+    if (r.status === "rejected")
+      console.error(
+        `live-feed provider failed (soccer:${leagueCodes[i]})`,
+        r.reason,
+      );
+  });
   return results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
 }
 
@@ -137,6 +147,13 @@ export async function getSoccerGamesById(ids: string[]): Promise<liveGame[]> {
       return mapCompetition(leagueCode, header.id, header.competitions[0]);
     }),
   );
+  results.forEach((r, i) => {
+    if (r.status === "rejected")
+      console.error(
+        `live-feed by-id lookup failed (soccer:${ids[i]})`,
+        r.reason,
+      );
+  });
   return results.flatMap((r) =>
     r.status === "fulfilled" && r.value ? [r.value] : [],
   );

@@ -164,6 +164,7 @@ export async function getUfcGamesById(ids: string[]): Promise<liveGame[]> {
     else byDate.set(dateKey, new Set([competitionId]));
   }
 
+  const dateKeys = [...byDate.keys()];
   const results = await Promise.allSettled(
     [...byDate.entries()].map(async ([dateKey, competitionIds]) => {
       const data = await fetchJson<EspnUfcScoreboard>(
@@ -174,5 +175,12 @@ export async function getUfcGamesById(ids: string[]): Promise<liveGame[]> {
       );
     }),
   );
+  results.forEach((r, i) => {
+    if (r.status === "rejected")
+      console.error(
+        `live-feed by-id lookup failed (ufc:${dateKeys[i]})`,
+        r.reason,
+      );
+  });
   return results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
 }
