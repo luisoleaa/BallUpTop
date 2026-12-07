@@ -50,6 +50,7 @@ export function Nav() {
       }}
     >
       <div
+        className="bw-nav-inner"
         style={{
           maxWidth: 1160,
           margin: "0 auto",
@@ -83,7 +84,10 @@ export function Nav() {
           </span>
         </Link>
 
-        <div style={{ display: "flex", gap: 4, flex: 1 }}>
+        <div
+          className="bw-nav-links"
+          style={{ display: "flex", gap: 4, flex: 1 }}
+        >
           {links.map(([href, label]) => {
             const active = pathname === href;
             return (
@@ -165,6 +169,7 @@ export function Nav() {
         ) : (
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span
+              className="bw-nav-guest-label"
               style={{
                 fontSize: 12.5,
                 color: "var(--text-faint)",
