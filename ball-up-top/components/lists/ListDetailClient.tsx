@@ -29,6 +29,7 @@ export function ListDetailClient({
   const router = useRouter();
   const { showToast } = useApp();
   const [deleting, setDeleting] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const handleRemove = async (matchId: string) => {
     const result = await removeFromListAction(list.id, matchId);
@@ -96,17 +97,58 @@ export function ListDetailClient({
             </p>
           )}
         </div>
-        {isOwner && !list.isWatchlist && (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={deleting}
-            onClick={handleDelete}
-            icon={<Icon name="trash" size={15} stroke="var(--accent-strong)" />}
-          >
-            Delete list
-          </Button>
-        )}
+        {isOwner &&
+          !list.isWatchlist &&
+          (!confirmingDelete ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmingDelete(true)}
+              icon={
+                <Icon name="trash" size={15} stroke="var(--accent-strong)" />
+              }
+            >
+              Delete list
+            </Button>
+          ) : (
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 10,
+                alignItems: "flex-end",
+              }}
+            >
+              <p
+                style={{
+                  fontSize: 12.5,
+                  color: "var(--text-muted)",
+                  margin: 0,
+                  textAlign: "right",
+                }}
+              >
+                Delete this list? This can&rsquo;t be undone.
+              </p>
+              <div style={{ display: "flex", gap: 8 }}>
+                <Button
+                  size="sm"
+                  disabled={deleting}
+                  onClick={handleDelete}
+                  style={{ background: "#ff6b6b", color: "#fff" }}
+                >
+                  {deleting ? "Deleting…" : "Yes, delete"}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={deleting}
+                  onClick={() => setConfirmingDelete(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ))}
       </div>
 
       <div style={{ marginTop: 26 }}>

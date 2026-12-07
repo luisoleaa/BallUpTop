@@ -1,8 +1,9 @@
 "use client";
 
 // Signup shows a "check your email" state instead of signing in directly,
-// since Supabase requires email confirmation. `?reason=rate`/`?reason=diary`
-// show a contextual banner and route back to the right place after sign-in.
+// since Supabase requires email confirmation. `?reason=` (rate/live/diary/
+// settings/activity/watchlist/lists/follow) shows a contextual banner and
+// routes back to the right place after sign-in.
 import { Suspense, useActionState, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -98,7 +99,13 @@ function LoginForm() {
                 ? "Sign in to manage your account."
                 : reason === "activity"
                   ? "Sign in to see what people you follow are logging."
-                  : "Sign in to see your diary."}
+                  : reason === "watchlist"
+                    ? "Sign in to build a watchlist."
+                    : reason === "lists"
+                      ? "Sign in to save matches to lists."
+                      : reason === "follow"
+                        ? "Sign in to follow other fans."
+                        : "Sign in to see your diary."}
         </div>
       )}
       <h1

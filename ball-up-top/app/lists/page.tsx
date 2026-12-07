@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Your lists" };
 
 export default async function ListsPage() {
   const user = await getUser();
-  if (!user) redirect("/login?reason=rate&from=/lists");
+  if (!user) redirect("/login?reason=lists&from=/lists");
 
   const lists = await getListsForUser(user.id);
   return <ListsClient lists={lists} />;

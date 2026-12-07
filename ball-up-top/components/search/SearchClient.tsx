@@ -58,6 +58,7 @@ export function SearchClient({
   const { ratingsByMatch, hideScores } = useApp();
 
   useEffect(() => {
+    let cancelled = false;
     const handle = setTimeout(() => {
       const params = new URLSearchParams();
       if (q.trim()) params.set("q", q.trim());
@@ -71,12 +72,18 @@ export function SearchClient({
       startTransition(async () => {
         const res = await fetch(`/api/games/search?${params.toString()}`);
         const data = await res.json();
+        // Guards against an older debounced request resolving after a
+        // newer one and overwriting fresher results with stale ones.
+        if (cancelled) return;
         setGames(data.games);
         setTotal(data.total);
         setLive(data.live);
       });
     }, 300);
-    return () => clearTimeout(handle);
+    return () => {
+      cancelled = true;
+      clearTimeout(handle);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- router/searchParams identity churn shouldn't re-trigger this
   }, [q, sport, sort, liveOnly]);
 

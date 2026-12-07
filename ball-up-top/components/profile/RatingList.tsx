@@ -3,6 +3,7 @@
 // Presentational only -- callers resolve `ratings` against mock+real
 // matches before passing them in.
 import Link from "next/link";
+import { useState } from "react";
 import type { Match, Rating } from "@/lib/types";
 import type { ReactNode } from "react";
 import { Avatar } from "../ui/Avatar";
@@ -34,6 +35,7 @@ export function RatingList({
   // this -- a profile/activity row isn't the viewer's own rating to delete).
   onDelete?: (matchId: string) => void;
 }) {
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const rated = ratings
     .map((r) => ({ r, match: matches.find((m) => m.id === r.matchId) }))
     .filter((x): x is { r: Rating; match: Match } => Boolean(x.match));
@@ -125,21 +127,58 @@ export function RatingList({
                   <RatingValue value={r.rating} size={16} />
                 </div>
               </Link>
-              {onDelete && (
-                <button
-                  onClick={() => onDelete(m.id)}
-                  aria-label="Remove from diary"
-                  style={{
-                    border: "none",
-                    background: "transparent",
-                    cursor: "pointer",
-                    padding: 6,
-                    flexShrink: 0,
-                  }}
-                >
-                  <Icon name="trash" size={15} stroke="var(--text-faint)" />
-                </button>
-              )}
+              {onDelete &&
+                (confirmingId === r.id ? (
+                  <div style={{ display: "flex", gap: 2, flexShrink: 0 }}>
+                    <button
+                      onClick={() => {
+                        onDelete(m.id);
+                        setConfirmingId(null);
+                      }}
+                      aria-label="Confirm remove from diary"
+                      style={{
+                        border: "none",
+                        background: "transparent",
+                        cursor: "pointer",
+                        padding: "4px 8px",
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: "#ff6b6b",
+                      }}
+                    >
+                      Remove
+                    </button>
+                    <button
+                      onClick={() => setConfirmingId(null)}
+                      aria-label="Cancel remove from diary"
+                      style={{
+                        border: "none",
+                        background: "transparent",
+                        cursor: "pointer",
+                        padding: "4px 8px",
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: "var(--text-muted)",
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setConfirmingId(r.id)}
+                    aria-label="Remove from diary"
+                    style={{
+                      border: "none",
+                      background: "transparent",
+                      cursor: "pointer",
+                      padding: 6,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Icon name="trash" size={15} stroke="var(--text-faint)" />
+                  </button>
+                ))}
             </div>
           </div>
         );

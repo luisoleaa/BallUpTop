@@ -91,7 +91,7 @@ export function EventCard({ event }: { event: Event }) {
         </div>
       )}
       <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-        {fights.length} fights
+        {fights.length} fight{fights.length === 1 ? "" : "s"}
       </div>
     </Card>
   );
