@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { requireEnv } from "./env";
 
 // Service-role client for the one trusted server-only write this app makes:
 // syncing match_status_cache (lib/match-status-cache.ts) with a status the
@@ -10,8 +11,14 @@ import { createClient } from "@supabase/supabase-js";
 // production host's env vars, not just .env.local.
 export function createServiceClient() {
   return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    requireEnv(
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+      "NEXT_PUBLIC_SUPABASE_URL",
+    ),
+    requireEnv(
+      process.env.SUPABASE_SERVICE_ROLE_KEY,
+      "SUPABASE_SERVICE_ROLE_KEY",
+    ),
     {
       auth: { autoRefreshToken: false, persistSession: false },
     },
