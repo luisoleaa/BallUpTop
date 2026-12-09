@@ -73,7 +73,7 @@ async function main() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (url && serviceRoleKey) {
-    const res = await fetch(`${url}/rest/v1/?apikey=${serviceRoleKey}`, {
+    const res = await fetch(`${url}/rest/v1/`, {
       headers: { Authorization: `Bearer ${serviceRoleKey}` },
     });
     const spec = await res.json();
