@@ -6,18 +6,59 @@ Postgres schema (RLS policies, the `game_search` view, `handle_new_user` /
 project, applied by hand in the SQL editor. `docs/context/architecture.md` notes
 this caused confusion more than once.
 
-This folder starts tracking schema changes from **2026-09-06** onward. It does
-**not** contain a full baseline of everything created before that date — the
-following were already live and are *not* reproduced here:
+**Update (2026-12-07, closing out #38):** this folder used to say it only
+tracked schema changes from 2026-09-06 onward, with everything before that
+"not reproduced here." That turned out to be only half true. The live
+project's own `supabase_migrations.schema_migrations` table — introspected
+via the Supabase MCP tools, read-only — actually has tracked entries going
+back to **2026-08-14**, six migrations earlier than anything that had been
+committed to this folder. Their exact original SQL (not a guess — the literal
+`statements` Supabase itself stored) is now captured as:
 
-- `nba_games` / `nfl_games` / `mlb_games` / `nba_teams` / `nfl_teams` /
-  `mlb_teams` tables (+ public-read RLS), backfilled from balldontlie.io
-- `profiles` table (public read, own-row `UPDATE`)
-- `ratings` table (public read, own-row `INSERT` / `UPDATE` / `DELETE`)
-- `game_search` view (the pre-2026-09-06 8-column version)
-- `handle_new_user()` + the `on_auth_user_created` trigger on `auth.users`
-- `increment_game_search_count(p_sport, p_id)` RPC
-- `rls_auto_enable()` event trigger
+- `20260814080852_add_profiles_and_ratings.sql`
+- `20260814080910_restrict_handle_new_user_execute.sql`
+- `20260823032503_public_read_nfl_mlb_games_and_teams.sql`
+- `20260823032547_revoke_public_execute_on_rls_auto_enable.sql`
+- `20260823035539_add_game_search_titles_and_popularity.sql`
+
+Each was adapted with `if not exists` / `drop ... if exists` guards (the
+originals didn't need them — they ran once each via tracked tooling) to match
+this folder's own convention of being a safe no-op if ever re-run against the
+already-live project. One of them needed a real fix to stay that convention:
+`add_game_search_titles_and_popularity.sql`'s original `game_search` view
+creation is now guarded by existence rather than `create or replace`, because
+the already-committed `20260906000001` migration later widens the view from
+8 to 11 columns, and `CREATE OR REPLACE VIEW` can't drop columns — replaying
+the original 8-column `create or replace` against the live project (already
+at 11 columns) would error. Verified by running each new file's exact SQL
+against the live project inside `begin; ... rollback;` — confirms it replays
+cleanly with zero lasting effect, short of actually provisioning a database
+to replay the full chain into (see below).
+
+Even 2026-08-14 wasn't the true beginning, though: `20260823032503`'s own
+comment notes nba_games/nba_teams already had their public-read policy "at
+the time," and the revoke in `20260823032547` presupposes `rls_auto_enable()`
+already existed. Those predate the tracking table itself, with no tracked
+record at all — they're reconstructed (not guessed; introspected directly
+from the live project's columns/types via `list_tables`, `pg_policies`, and
+`pg_get_functiondef`) in one new baseline file:
+
+- `20260813000000_baseline_pre_tracking_schema.sql` — the `nba_games` /
+  `nfl_games` / `mlb_games` / `nba_teams` / `nfl_teams` / `mlb_teams` tables
+  in their pre-tracking column shape (later columns like `title`,
+  `search_count`, `postseason`, and nfl/mlb's `home_team_id`/`visitor_team_id`
+  are deliberately left out — those are added by the already-tracked
+  migrations above, each already guarded with its own `add column if not
+  exists`), `nba_games`/`nba_teams`'s original public-read policy, and the
+  `rls_auto_enable()` function + `ensure_rls` event trigger that auto-enables
+  RLS on every new `public` table.
+
+**Not done**: actually replaying the full migration chain (baseline through
+the newest file) into a fresh database to confirm it reproduces the live
+schema end-to-end. A Supabase branch would do this safely, but creating one
+bills hourly compute, so it wasn't spun up without asking first. The
+per-file `begin/rollback` checks above are the verification that was done
+instead — real, but not as strong as a full fresh-database replay.
 
 ## Applied 2026-09-06 (the migration that had been "pending" since 08/31)
 
