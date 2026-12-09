@@ -15,6 +15,10 @@ import { getClientIp } from "./rate-limit";
 
 beforeEach(() => {
   headerStore.clear();
+  // Proxy headers are only trusted on Vercel (process.env.VERCEL === "1") --
+  // stub it here so the header-parsing tests below exercise that logic;
+  // the "untrusted host" describe block below unstubs it per test instead.
+  vi.stubEnv("VERCEL", "1");
 });
 
 describe("getClientIp", () => {
@@ -60,5 +64,19 @@ describe("getClientIp", () => {
     headerStore.set("x-forwarded-for", "");
     headerStore.set("x-real-ip", "9.9.9.9");
     expect(await getClientIp()).toBe("9.9.9.9");
+  });
+});
+
+describe("getClientIp on an untrusted host (#35)", () => {
+  it('returns "unknown" and ignores proxy headers when VERCEL is not "1"', async () => {
+    vi.stubEnv("VERCEL", "");
+    headerStore.set("x-forwarded-for", "1.2.3.4");
+    expect(await getClientIp()).toBe("unknown");
+  });
+
+  it('returns "unknown" even for an otherwise-valid x-real-ip when VERCEL is unset', async () => {
+    vi.unstubAllEnvs();
+    headerStore.set("x-real-ip", "9.9.9.9");
+    expect(await getClientIp()).toBe("unknown");
   });
 });

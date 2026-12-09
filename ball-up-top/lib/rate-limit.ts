@@ -74,11 +74,20 @@ const IP_LIKE = /^[0-9a-fA-F.:]+$/;
 
 // x-forwarded-for can carry a comma-separated proxy chain -- the first
 // entry is the original client, added by the host's edge (Vercel, etc).
-// This assumes the deployment's edge strips/overwrites any client-supplied
-// x-forwarded-for before it reaches this app (true on Vercel); a host that
-// doesn't guarantee that would let a client pick its own bucket identity
-// per request, defeating the IP-keyed `auth`/`live-api` limits below.
+// Trusting it at all assumes the deployment's edge strips/overwrites any
+// client-supplied x-forwarded-for before it reaches this app -- true on
+// Vercel, not guaranteed on an arbitrary host. VERCEL is set to "1" by
+// Vercel's own build/runtime on every deploy (https://vercel.com/docs/
+// environment-variables/system-environment-variables), so gating on it
+// means a deploy to a different/misconfigured host fails safe to "unknown"
+// (one shared bucket, losing per-IP granularity) instead of silently
+// trusting a header a client could set to anything, defeating the
+// IP-keyed `auth`/`live-api` limits below.
 export async function getClientIp(): Promise<string> {
+  // Checked per call, not cached at module load -- keeps this testable
+  // without a module reset, and costs nothing (a single property read).
+  if (process.env.VERCEL !== "1") return "unknown";
+
   const h = await headers();
   const forwarded = h.get("x-forwarded-for");
   const candidate = forwarded?.split(",")[0].trim();
