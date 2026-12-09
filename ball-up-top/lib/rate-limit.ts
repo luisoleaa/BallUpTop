@@ -1,6 +1,6 @@
 import { Ratelimit } from "@upstash/ratelimit";
 import { headers } from "next/headers";
-import { redis } from "@/lib/redis";
+import { getRedis } from "@/lib/redis";
 
 // Server-only. Throttles auth attempts, mutating Server Actions, and the
 // live-data API routes -- never import this where a client-supplied value
@@ -20,9 +20,16 @@ type Bucket = keyof typeof LIMITS;
 
 const limiters = new Map<Bucket, Ratelimit>();
 
-function getLimiter(bucket: Bucket): Ratelimit {
+// Returns null when Redis itself is unavailable (missing/invalid Upstash
+// env vars) -- see getRedis()'s own comment. Built lazily, same reason: a
+// Ratelimit constructed eagerly at module load against a throwing
+// Redis.fromEnv() would reintroduce the exact hard-crash this guards
+// against, just one layer up.
+function getLimiter(bucket: Bucket): Ratelimit | null {
   let limiter = limiters.get(bucket);
   if (!limiter) {
+    const redis = getRedis();
+    if (!redis) return null;
     const { requests, window } = LIMITS[bucket];
     limiter = new Ratelimit({
       redis,
@@ -34,12 +41,30 @@ function getLimiter(bucket: Bucket): Ratelimit {
   return limiter;
 }
 
+// Fails open (allows the request) when Redis is unavailable, rather than
+// crashing every caller -- auth and every mutating Server Action import
+// this transitively, so a misconfigured/rotated Upstash credential must
+// degrade to "unthrottled" instead of "down". getRedis() already logs the
+// missing/invalid-env-var case once; the try/catch here is a second layer
+// for failures getRedis() can't see upfront -- e.g. a URL that's present
+// and non-empty but still malformed only surfaces when a request is
+// actually attempted, not when the client is constructed.
 export async function checkRateLimit(
   bucket: Bucket,
   identifier: string,
 ): Promise<{ success: boolean }> {
-  const { success } = await getLimiter(bucket).limit(identifier);
-  return { success };
+  const limiter = getLimiter(bucket);
+  if (!limiter) return { success: true };
+  try {
+    const { success } = await limiter.limit(identifier);
+    return { success };
+  } catch (err) {
+    console.error(
+      `rate limiter request failed (bucket=${bucket}) -- failing open`,
+      err,
+    );
+    return { success: true };
+  }
 }
 
 // Loose IPv4/IPv6 shape check -- not a strict validator, just enough to

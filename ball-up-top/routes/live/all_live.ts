@@ -8,7 +8,7 @@ import { getLiveNflGames, getNflGamesById } from "./nfl_live";
 import { getLiveNhlGames, getNhlGamesById } from "./nhl_live";
 import { getLiveSoccerGames, getSoccerGamesById } from "./soccer_live";
 import { getLiveUfcGames, getUfcGamesById } from "./ufc_live";
-import { redis } from "@/lib/redis";
+import { getRedis } from "@/lib/redis";
 
 // Short-TTL cache-aside in front of the provider fan-out below -- every
 // client poll (30s) from every concurrent viewer otherwise re-fans-out to
@@ -55,7 +55,10 @@ function logRejected(sport: string, result: PromiseSettledResult<liveGame[]>) {
 // Today's games across sports. allSettled so one provider being down
 // doesn't blank the whole "Live now" section.
 export async function getAllLiveGames(): Promise<liveGame[]> {
-  const cached = await redis.get<liveGame[]>(ALL_CACHE_KEY).catch(() => null);
+  const redis = getRedis();
+  const cached = redis
+    ? await redis.get<liveGame[]>(ALL_CACHE_KEY).catch(() => null)
+    : null;
   if (cached) return cached;
 
   const sports = Object.keys(PROVIDERS) as LiveSport[];
@@ -68,7 +71,7 @@ export async function getAllLiveGames(): Promise<liveGame[]> {
   );
 
   await redis
-    .set(ALL_CACHE_KEY, games, { ex: CACHE_TTL_SECONDS })
+    ?.set(ALL_CACHE_KEY, games, { ex: CACHE_TTL_SECONDS })
     .catch(() => {});
   return games;
 }
@@ -92,9 +95,12 @@ export async function getLiveGamesByIds(
   if (parsedById.size === 0) return [];
 
   const ids = [...parsedById.keys()];
-  const cached = await redis
-    .mget<(liveGame | null)[]>(...ids.map(idCacheKey))
-    .catch(() => ids.map(() => null));
+  const redis = getRedis();
+  const cached = redis
+    ? await redis
+        .mget<(liveGame | null)[]>(...ids.map(idCacheKey))
+        .catch(() => ids.map(() => null))
+    : ids.map(() => null);
 
   const hits: liveGame[] = [];
   const missIds: string[] = [];
@@ -127,7 +133,7 @@ export async function getLiveGamesByIds(
   // TTL. Caching it here would silently reintroduce that staleness window
   // one layer down.
   const cacheable = fresh.filter((game) => game.state !== "Preview");
-  if (cacheable.length > 0) {
+  if (cacheable.length > 0 && redis) {
     const pipeline = redis.pipeline();
     for (const game of cacheable) {
       pipeline.set(idCacheKey(game.id), game, { ex: CACHE_TTL_SECONDS });
