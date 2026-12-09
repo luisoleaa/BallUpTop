@@ -37,7 +37,8 @@ export async function GET(
     if (!status) return Response.json({ error: "Not found" }, { status: 404 });
 
     return Response.json({ status, messages, pulses });
-  } catch {
+  } catch (error) {
+    console.error(`GET /api/matches/${id}/live-activity failed`, error);
     return Response.json(
       { error: "Failed to fetch live activity" },
       { status: 500 },

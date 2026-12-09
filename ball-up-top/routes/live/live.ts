@@ -57,7 +57,7 @@ export interface liveGame {
   gameId: string; // opaque per-provider id (may itself contain "-", e.g. soccer's league-qualified id)
   clock: string | null; // "Top 8th" / "Q3 4:12" / "Round 2 · 3:14", only while live
   league: string;
-  note?: string; // e.g. UFC's finish method once Final
+  note?: string; // UFC: round/clock snapshot at the moment the fight went final
   away: liveTeam;
   home: liveTeam;
 }

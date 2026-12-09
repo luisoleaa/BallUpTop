@@ -10,7 +10,8 @@ export async function GET() {
   try {
     const games = await getAllLiveGames();
     return Response.json({ games });
-  } catch {
+  } catch (error) {
+    console.error("GET /api/live failed", error);
     return Response.json(
       { error: "Failed to fetch live games" },
       { status: 500 },

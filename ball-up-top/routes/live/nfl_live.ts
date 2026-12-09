@@ -118,7 +118,7 @@ export async function getLiveNflGames(
       // A placeholder/TBD event can carry an empty competitions array; skip it
       // rather than hand mapEspnCompetition an undefined competition, which
       // would throw before its own away/home-side guard ever runs.
-      .filter((e) => e.competitions.length > 0)
+      .filter((e) => e.competitions.length > 0 && e.season)
       .map((e) => mapEspnCompetition(e.id, e.competitions[0], e.season))
       .filter((g) => g != null)
   );
@@ -150,6 +150,10 @@ export async function getNflGamesById(ids: string[]): Promise<liveGame[]> {
       );
     }),
   );
+  results.forEach((r, i) => {
+    if (r.status === "rejected")
+      console.error(`live-feed by-id lookup failed (nfl:${ids[i]})`, r.reason);
+  });
   return results.flatMap((r) =>
     r.status === "fulfilled" && r.value ? [r.value] : [],
   );

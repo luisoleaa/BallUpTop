@@ -302,6 +302,26 @@ a {
   }
 }
 
+/* Nav bar: shrink spacing, let the links row scroll horizontally instead of
+   clipping, and drop the guest label -- the sign-in button alone is enough. */
+@media (max-width: 640px) {
+  .bw-nav-inner {
+    gap: 12px !important;
+    padding: 0 14px !important;
+  }
+  .bw-nav-links {
+    gap: 2px !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .bw-nav-links::-webkit-scrollbar {
+    display: none;
+  }
+  .bw-nav-guest-label {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bw-btn,
   .bw-btn--primary:hover,

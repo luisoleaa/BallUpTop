@@ -39,17 +39,25 @@ export async function GET(request: NextRequest) {
       ? (sport as GameSport | "all")
       : null;
 
-  const [archive, live] = await Promise.all([
-    liveOnly || archiveSport == null
-      ? Promise.resolve({ games: [], total: 0 })
-      : searchGames({ q, sport: archiveSport, sort, page }),
-    searchLiveGames({ q, sport, liveOnly }),
-  ]);
+  try {
+    const [archive, live] = await Promise.all([
+      liveOnly || archiveSport == null
+        ? Promise.resolve({ games: [], total: 0 })
+        : searchGames({ q, sport: archiveSport, sort, page }),
+      searchLiveGames({ q, sport, liveOnly }),
+    ]);
 
-  return NextResponse.json({
-    games: archive.games,
-    total: archive.total,
-    live,
-    page,
-  });
+    return NextResponse.json({
+      games: archive.games,
+      total: archive.total,
+      live,
+      page,
+    });
+  } catch (error) {
+    console.error("GET /api/games/search failed", error);
+    return NextResponse.json(
+      { error: "Failed to search games" },
+      { status: 500 },
+    );
+  }
 }

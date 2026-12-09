@@ -20,7 +20,8 @@ export async function GET(
     const match = await getAnyMatch(id);
     if (!match) return Response.json({ error: "Not found" }, { status: 404 });
     return Response.json({ match });
-  } catch {
+  } catch (error) {
+    console.error(`GET /api/matches/${id}/live failed`, error);
     return Response.json({ error: "Failed to fetch match" }, { status: 500 });
   }
 }

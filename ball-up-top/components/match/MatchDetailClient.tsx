@@ -209,7 +209,7 @@ export function MatchDetailClient({
   const requestWatchlist = async () => {
     if (!user) {
       router.push(
-        `/login?reason=rate&from=${encodeURIComponent(`/matches/${match.id}`)}`,
+        `/login?reason=watchlist&from=${encodeURIComponent(`/matches/${match.id}`)}`,
       );
       return;
     }
@@ -237,6 +237,8 @@ export function MatchDetailClient({
       showToast("Logged to your diary");
       router.refresh();
       await refreshRatings();
+    } catch {
+      showToast("Couldn't save your rating. Try again.");
     } finally {
       setSaving(false);
     }
@@ -775,7 +777,7 @@ export function MatchDetailClient({
               user
                 ? setAddingToList(true)
                 : router.push(
-                    `/login?reason=rate&from=${encodeURIComponent(`/matches/${match.id}`)}`,
+                    `/login?reason=lists&from=${encodeURIComponent(`/matches/${match.id}`)}`,
                   )
             }
             icon={<Icon name="plus" size={15} stroke="var(--text)" />}

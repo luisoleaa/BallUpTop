@@ -17,16 +17,24 @@ export function LiveGamesClient({
   const [allGames, setAllGames] = useState<liveGame[]>(initialGames);
 
   useEffect(() => {
+    let cancelled = false;
+    // Guards against the interval tick and a visibilitychange-triggered
+    // fetch overlapping: a response only applies if no newer fetch has
+    // started since, so an older request that resolves last can't
+    // overwrite fresher data with stale data.
+    let latestSeq = 0;
+
     const fetchGames = async () => {
       // Skip fetch if document is hidden
       if (document.hidden) return;
 
+      const seq = ++latestSeq;
       try {
         const res = await fetch("/api/live");
-        if (res.ok) {
-          const data = await res.json();
-          setAllGames(data.games || initialGames);
-        }
+        if (!res.ok || cancelled || seq !== latestSeq) return;
+        const data = await res.json();
+        if (cancelled || seq !== latestSeq) return;
+        setAllGames(data.games || initialGames);
         // On error, keep previous games
       } catch {
         // Network error; keep previous games
@@ -45,6 +53,7 @@ export function LiveGamesClient({
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
+      cancelled = true;
       clearInterval(intervalId);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };

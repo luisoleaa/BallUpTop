@@ -24,7 +24,7 @@ export function FollowButton({
   const toggle = async () => {
     if (!user) {
       router.push(
-        `/login?reason=rate&from=${encodeURIComponent(`/users/${targetId}`)}`,
+        `/login?reason=follow&from=${encodeURIComponent(`/users/${targetId}`)}`,
       );
       return;
     }

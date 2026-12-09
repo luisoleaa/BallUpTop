@@ -37,6 +37,7 @@ async function fetchSchedule(url: string): Promise<MlbScheduleResponse> {
 
 export function mapMlbGame(raw: MlbGame): liveGame {
   const state = raw.status.abstractGameState;
+  const started = state !== "Preview";
   const inningState = raw.linescore?.inningState;
   const currentInning = raw.linescore?.currentInningOrdinal;
   const clock =
@@ -57,13 +58,15 @@ export function mapMlbGame(raw: MlbGame): liveGame {
       id: raw.teams.away.team.id,
       name: raw.teams.away.team.name,
       abbr: raw.teams.away.team.abbreviation,
-      score: raw.teams.away.score ?? null,
+      score:
+        started && raw.teams.away.score != null ? raw.teams.away.score : null,
     },
     home: {
       id: raw.teams.home.team.id,
       name: raw.teams.home.team.name,
       abbr: raw.teams.home.team.abbreviation,
-      score: raw.teams.home.score ?? null,
+      score:
+        started && raw.teams.home.score != null ? raw.teams.home.score : null,
     },
   };
 }
