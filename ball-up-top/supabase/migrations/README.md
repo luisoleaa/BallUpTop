@@ -53,12 +53,15 @@ from the live project's columns/types via `list_tables`, `pg_policies`, and
   `rls_auto_enable()` function + `ensure_rls` event trigger that auto-enables
   RLS on every new `public` table.
 
-**Not done**: actually replaying the full migration chain (baseline through
-the newest file) into a fresh database to confirm it reproduces the live
-schema end-to-end. A Supabase branch would do this safely, but creating one
-bills hourly compute, so it wasn't spun up without asking first. The
-per-file `begin/rollback` checks above are the verification that was done
-instead — real, but not as strong as a full fresh-database replay.
+**Update (2026-12-09, #38 closed):** the full chain *has* now been replayed
+end-to-end into a genuinely fresh database — not a Supabase cloud branch
+(hourly compute cost), but a local Docker-based Supabase stack
+(`npx supabase start` + `db reset`, config in `supabase/config.jsonc`). Every
+migration file, baseline through the newest, applied with zero errors; spot-
+checked that `game_search`, `handle_new_user()`, `increment_game_search_count()`,
+`rls_auto_enable()`'s `ensure_rls` trigger, `profiles`/`ratings`/`lists`, and
+`get_fresh_match_status()` all exist afterward. See "Local verification" below
+for how to re-run this yourself.
 
 ## Applied 2026-09-06 (the migration that had been "pending" since 08/31)
 
@@ -87,6 +90,22 @@ NFL 276 / MLB 896 playoff games flagged. The script does an `UPDATE ... in (ids)
 |------|--------------|
 | `20261006000001_create_live_chat_messages.sql` | `live_chat_messages` table + RLS — public read, own-row insert, no update/delete — powers live chat on `/matches/[id]` (`lib/queries/live-activity.ts`, `lib/actions/live-activity.ts`). |
 | `20261006000002_create_live_rating_pulses.sql` | `live_rating_pulses` table + RLS — same shape as above — repeated 1-10 rating pulses powering the live/permanent rating-over-time chart. |
+
+## Local verification
+
+`supabase/config.jsonc` configures a local Docker-based Supabase stack
+(ports shifted to 55321-55329 -- Windows reserves 54224-54323 by default,
+which collides with the CLI's own defaults). To replay every migration
+from scratch against a throwaway local database:
+
+```
+npx supabase start   # first run pulls several GB of images
+npx supabase db reset
+npx supabase stop
+```
+
+`db reset` re-applies every file in this folder, in filename order, against
+an empty database -- the same check used to close #38.
 
 ## Applied 2026-10-07
 
