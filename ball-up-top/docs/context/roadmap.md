@@ -91,7 +91,8 @@ when asked to extend the app, not a to-do list to work through unprompted.
   upcoming matches, which now really adds the match to the signed-in user's
   watchlist.
 - **CI, error monitoring, backup/rollback story** (#37, #39, #40) —
-  `.github/workflows/ci.yml` now runs lint/typecheck/test on every push/PR and
+  `../../.github/workflows/ci.yml` (lives at the repo root, one level above
+  this `ball-up-top/` app) now runs lint/typecheck/test on every push/PR and
   replays `supabase/migrations/` against a fresh local Postgres (the #38
   check, now automated). `@sentry/nextjs` is wired via Next 16's
   `instrumentation.ts`/`instrumentation-client.ts`, fail-open with no DSN set

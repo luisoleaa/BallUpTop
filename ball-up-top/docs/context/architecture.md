@@ -295,8 +295,10 @@ deletion, postseason phrase search, and real team logos are all live — postsea
 rows stay `NULL`).
 
 Future schema changes: add a file to `supabase/migrations/` **and** apply it to the
-live project (by hand in the SQL editor, or via tooling). `.github/workflows/ci.yml`'s
-`migrations` job now replays the whole folder against a fresh local Postgres on
+live project (by hand in the SQL editor, or via tooling).
+`../../.github/workflows/ci.yml`'s `migrations` job (the workflow lives at the repo
+root, one level above this `ball-up-top/` app — that's where GitHub Actions looks
+for `.github/workflows/`) now replays the whole folder against a fresh local Postgres on
 every push/PR (the same check that closed #38), but applying a migration to the
 *live* project is still a manual step — see `supabase/migrations/README.md`'s
 "Staging & rollback" section (closing #40) for the dry-run-then-backup process

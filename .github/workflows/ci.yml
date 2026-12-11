@@ -4,6 +4,12 @@ on:
   push:
   pull_request:
 
+# The git repo root is one level above this app (ball-up-top/) -- every job
+# below needs its steps to actually run from there.
+defaults:
+  run:
+    working-directory: ball-up-top
+
 jobs:
   test:
     name: Lint, typecheck, test
@@ -14,6 +20,7 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
+          cache-dependency-path: ball-up-top/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck

@@ -8,10 +8,10 @@ import * as Sentry from "@sentry/nextjs";
 // the root layout when active.
 export default function GlobalError({
   error,
-  reset,
+  retry,
 }: {
-  error: Error & { digest?: string };
-  reset: () => void;
+  error: unknown;
+  retry: () => void;
 }) {
   useEffect(() => {
     Sentry.captureException(error);
@@ -41,7 +41,7 @@ export default function GlobalError({
             That didn&rsquo;t load right.
           </p>
           <button
-            onClick={reset}
+            onClick={retry}
             style={{
               padding: "10px 18px",
               borderRadius: 10,

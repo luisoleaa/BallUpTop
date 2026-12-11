@@ -7,10 +7,10 @@ import { Label } from "@/components/ui/Label";
 
 export default function Error({
   error,
-  reset,
+  retry,
 }: {
-  error: Error & { digest?: string };
-  reset: () => void;
+  error: unknown;
+  retry: () => void;
 }) {
   useEffect(() => {
     Sentry.captureException(error);
@@ -39,7 +39,7 @@ export default function Error({
         That didn&rsquo;t load right. Try again, or head back home.
       </p>
       <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
-        <Button onClick={reset}>Try again</Button>
+        <Button onClick={retry}>Try again</Button>
         <Button variant="secondary" href="/">
           Back to home
         </Button>

@@ -126,23 +126,28 @@ Closing out #40 (no backup/rollback story, no staging environment):
 `db reset`) *is* this project's staging environment -- it's a full, disposable
 replay of every migration in this folder against an empty Postgres. Run it
 before applying any new migration to the live project by hand. As of the CI
-workflow added for #37 (`.github/workflows/ci.yml`'s `migrations` job), this
+workflow added for #37 (`../../.github/workflows/ci.yml`'s `migrations` job --
+it lives at the repo root, one level above this `ball-up-top/` app, since
+that's where GitHub Actions actually looks for `.github/workflows/`), this
 replay also runs automatically on every push/PR, so a migration that doesn't
 replay cleanly from zero gets caught before it's ever applied live, not after.
 
 **Backup.** The Supabase org this project lives in is on the free tier, which
 has **no** point-in-time recovery or automatic backups (confirmed directly
 via the Supabase management API, not assumed). So before applying a migration
-to the live project, take a manual snapshot:
+to the live project, take a manual snapshot (from `ball-up-top/`, same as
+every other command on this page):
 
 ```
-npx supabase link --project-ref hcpucmrgcehzxmymawpb   # once per machine
-npx supabase db dump --remote -f backups/pre-<migration-name>.sql
+npx supabase link --project-ref <your-project-ref>   # once per machine, see Project Settings -> General
+npx supabase db dump --remote -f supabase/backups/pre-<migration-name>.sql
 ```
 
 (`--remote` with no value targets whichever project `link` pointed it at.)
-`backups/` is gitignored -- these dumps can contain real user data (ratings,
-reviews, profile rows) and must never be committed.
+Use the `supabase/backups/` path exactly as shown -- `supabase/.gitignore`
+only ignores `backups` relative to itself, not a `backups/` dropped at the
+app root. These dumps can contain real user data (ratings, reviews, profile
+rows) and must never be committed.
 
 **Rollback.** Supabase has no automatic `down`-migration runner, and every
 migration shipped so far is additive/guarded (`if not exists`, `or replace`,
