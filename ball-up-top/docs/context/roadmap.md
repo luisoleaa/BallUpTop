@@ -90,15 +90,34 @@ when asked to extend the app, not a to-do list to work through unprompted.
   functional. This replaces the previously-fake "Set a reminder" button on
   upcoming matches, which now really adds the match to the signed-in user's
   watchlist.
+- **Tennis (ATP + WTA) added to "Live now" (12/12/2026)**: ESPN's keyless
+  site API, the same family already covering MLB/NBA/NFL/soccer/UFC/NHL,
+  also serves tennis (`sports/tennis/atp` and `sports/tennis/wta`) and F1
+  (`sports/racing/f1`) — this contradicted the previous note below that no
+  free source was known for tennis/F1/cricket. `routes/live/tennis_live.ts`
+  flattens each tournament's singles matches into a `liveGame`, same
+  event-bundling pattern UFC uses. F1 was investigated and NOT wired in: an
+  ESPN F1 "competition" (practice/qualifying/race session) has up to ~20
+  ranked driver-competitors, fundamentally incompatible with the two-sided
+  `Match`/`Side` model every other sport (including the F1 mock data) relies
+  on — wiring it in would mean either a real model change or forcing a
+  multi-driver race into a fake two-sided shape, neither attempted here.
+  Cricket's bare `sports/cricket/scoreboard` 404s; a working endpoint likely
+  needs per-series league codes or the personalized-header indirection
+  mentioned in community write-ups, not yet confirmed against a live
+  response.
 
 ## Open: unify the mock and real game systems
 
-The home "Live now" section is now wired to six real sports (MLB, NBA, NFL,
-soccer, UFC, NHL), and `/matches/<sport>-*`'s scoreboard now polls too (see
-"Done" above, 10/13/2026). Next steps:
-- **Expand to the remaining sports**: tennis, F1, and cricket stay mock — none
-  of the three have a known keyless/free live-data source the way the ESPN
-  site API covers everything else.
+The home "Live now" section is now wired to seven real sports (MLB, NBA,
+NFL, soccer, UFC, NHL, tennis), and `/matches/<sport>-*`'s scoreboard now
+polls too (see "Done" above, 10/13/2026). Next steps:
+- **F1 and cricket remain mock-only** — see the 12/12/2026 "Done" entry
+  above for what was actually found (a real F1 source exists but doesn't
+  fit the two-sided match model; cricket's endpoint shape is still
+  unconfirmed). Picking either back up means either a `Match`/`Side` model
+  change (F1) or further endpoint discovery (cricket), not just wiring in a
+  provider the way tennis was.
 - **Unify the detail page systems**: `/browse`/`/matches/[id]`/`/events/[id]` still
   use mock data only. Decide whether to keep the parallel mock system indefinitely or
   migrate home/browse to real games (tradeoff: real data vs. curated mock experience).
