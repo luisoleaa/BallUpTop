@@ -271,7 +271,6 @@ Server-only. Use `SUPABASE_SERVICE_ROLE_KEY` + `BALL_DONT_LIE_API_KEY` from
 | `sw.js` | The service worker. Network-first, cache-fallback for GET requests; caches `/` as the offline shell; cleans old caches on activate. Registered by `RegisterSW.tsx`. |
 | `Lebron-Lob-ASCII.png`, `MJ-3peet-ASCII.png`, `Wilt-100-ASCII.png` | ASCII-art portraits used in `EmptyState` (no-reviews, 404/no-results, empty-diary respectively). |
 | `favicon.ico` | Legacy tab icon (the dynamic `app/icon.tsx` is the real one). |
-| `file.svg`, `globe.svg`, `next.svg`, `vercel.svg`, `window.svg` | Leftover `create-next-app` sample icons. Unused. |
 
 ---
 
