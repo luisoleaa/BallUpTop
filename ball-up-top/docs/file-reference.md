@@ -35,7 +35,8 @@
 | `tsconfig.json` | Standard Next TS config. Path alias `@/*` → project root. |
 | `eslint.config.mjs` | Flat ESLint config extending `eslint-config-next` (core-web-vitals + TS). Ignores `.next`, `build`, etc. |
 | `postcss.config.mjs` | Loads `@tailwindcss/postcss` — Tailwind v4's PostCSS plugin. |
-| `vitest.config.ts` | Vitest setup: Node environment, `@` alias mirrored so tests can import app modules. Only pure-logic files have tests. |
+| `vitest.config.ts` | Vitest setup: `jsdom` environment (component tests + pure logic both), `@` alias mirrored so tests can import app modules, `vitest.setup.ts` as `setupFiles`. |
+| `vitest.setup.ts` | jest-dom matchers, React Testing Library `cleanup()` after each test, `window.scrollTo`/`scrollIntoView` no-ops (jsdom doesn't implement either). |
 | `next-env.d.ts` | Auto-generated Next type shim. Never edit. |
 | `tsconfig.tsbuildinfo` | Incremental-build cache. Generated. |
 | `.gitignore` | Ignores `node_modules`, `.next`, `build`, `.env*.local`, `*.tsbuildinfo`, `.claude/settings.local.json`, and `scripts/.backfill-*.json` checkpoints. |
@@ -231,8 +232,14 @@ the rest = one folder per route area.
 
 ## 5. `ball-up-top/lib/**/*.test.ts` — unit tests (Vitest)
 
-Only **pure** logic is tested (no component/integration tests — no
-testing-library installed). Run with `npm test`.
+Run with `npm test`. As of 12/12/2026 this also includes real
+component/integration tests, not just pure logic — `@testing-library/react`
++ `jest-dom` + `user-event`, a `jsdom` Vitest environment, and
+`vitest.setup.ts` (jest-dom matchers, RTL `cleanup()` after each test, and a
+`window.scrollTo`/`scrollIntoView` no-op since jsdom doesn't implement
+either and every modal's `useBodyScrollLock` calls `scrollTo` on unmount).
+This list isn't exhaustive — see each area's actual `*.test.ts`/`*.test.tsx`
+files for the full current set.
 
 | Path | Covers |
 |------|--------|
@@ -241,6 +248,9 @@ testing-library installed). Run with `npm test`.
 | `lib/time-ago.test.ts` | `timeAgo()` unit thresholds (uses fake timers). |
 | `lib/queries/games.test.ts` | `escapeLike()` metachar escaping + `parsePlayoffPhrase()` keyword/sport/ case handling. |
 | `components/ui/RatingValue.test.ts` | `ratingColor()` clamping at both ends + interpolation. |
+| `components/match/RateModal.test.tsx` | Full save/edit flow: quick-pick rating, live toggle, tags, review text, pre-filling from an existing log, Save/Remove disabled states, close transition. |
+| `components/auth/LoginClient.test.tsx` | Sign-in/sign-up mode toggle, reason banners, `from`/reason-based redirect resolution (including rejecting an unsafe `from`), server error display, post-signup "check your email" screen. |
+| `components/lists/ListDetailClient.test.tsx` | Delete-list confirm/cancel, remove-from-list, owner/non-owner and watchlist visibility of both controls. |
 
 ---
 
