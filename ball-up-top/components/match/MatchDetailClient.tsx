@@ -4,7 +4,7 @@
 // distribution, and the user's own rating or a CTA to open RateModal.
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, unstable_rethrow } from "next/navigation";
 import { useApp } from "@/lib/app-store";
 import { saveRatingAction, deleteRatingAction } from "@/lib/actions/ratings";
 import { addToWatchlistAction } from "@/lib/actions/lists";
@@ -237,7 +237,12 @@ export function MatchDetailClient({
       showToast("Logged to your diary");
       router.refresh();
       await refreshRatings();
-    } catch {
+    } catch (err) {
+      // saveRatingAction calls redirect() to /login if the session expired
+      // mid-save; that throws a Next-internal error that must propagate
+      // past this catch to actually navigate, instead of being swallowed
+      // as a generic failure toast.
+      unstable_rethrow(err);
       showToast("Couldn't save your rating. Try again.");
     } finally {
       setSaving(false);
@@ -252,7 +257,10 @@ export function MatchDetailClient({
       showToast("Removed from your diary");
       router.refresh();
       await refreshRatings();
-    } catch {
+    } catch (err) {
+      // Same reasoning as handleSave above -- deleteRatingAction's
+      // session-expired redirect() must not be swallowed here.
+      unstable_rethrow(err);
       showToast("Couldn't remove this rating. Try again.");
     } finally {
       setDeleting(false);

@@ -73,8 +73,14 @@ async function main() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (url && serviceRoleKey) {
+    // Supabase's gateway wants the `apikey` header in addition to
+    // `Authorization` -- without it this 401s before PostgREST ever sees
+    // the request, instead of returning the OpenAPI spec.
     const res = await fetch(`${url}/rest/v1/`, {
-      headers: { Authorization: `Bearer ${serviceRoleKey}` },
+      headers: {
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
+      },
     });
     const spec = await res.json();
     for (const table of ["nfl_games", "mlb_games"]) {
