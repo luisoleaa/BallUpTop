@@ -14,7 +14,7 @@ export async function followAction(
   } = await supabase.auth.getUser();
   if (!user)
     redirect(
-      `/login?reason=rate&from=${encodeURIComponent(`/users/${targetId}`)}`,
+      `/login?reason=follow&from=${encodeURIComponent(`/users/${targetId}`)}`,
     );
 
   const { success } = await checkRateLimit("action", user.id);
@@ -41,7 +41,7 @@ export async function unfollowAction(
   } = await supabase.auth.getUser();
   if (!user)
     redirect(
-      `/login?reason=rate&from=${encodeURIComponent(`/users/${targetId}`)}`,
+      `/login?reason=follow&from=${encodeURIComponent(`/users/${targetId}`)}`,
     );
 
   const { success } = await checkRateLimit("action", user.id);
