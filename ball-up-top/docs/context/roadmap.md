@@ -90,6 +90,17 @@ when asked to extend the app, not a to-do list to work through unprompted.
   functional. This replaces the previously-fake "Set a reminder" button on
   upcoming matches, which now really adds the match to the signed-in user's
   watchlist.
+- **CI, error monitoring, backup/rollback story** (#37, #39, #40) —
+  `../../.github/workflows/ci.yml` (lives at the repo root, one level above
+  this `ball-up-top/` app) now runs lint/typecheck/test on every push/PR and
+  replays `supabase/migrations/` against a fresh local Postgres (the #38
+  check, now automated). `@sentry/nextjs` is wired via Next 16's
+  `instrumentation.ts`/`instrumentation-client.ts`, fail-open with no DSN set
+  (see `docs/context/architecture.md`'s "Error monitoring" section). The free
+  Supabase tier has no automatic backups, so `supabase/migrations/README.md`'s
+  new "Staging & rollback" section documents the manual
+  `supabase db dump --remote` snapshot step and a rollback-comment convention
+  for future destructive migrations.
 
 ## Open: unify the mock and real game systems
 
@@ -121,3 +132,7 @@ accounts.
 - A full CSP — skipped for now, see architecture.md's PWA/hardening section.
 - Real test coverage beyond the current unit tests on pure helpers — no
   component/integration tests yet (no testing-library installed).
+- Create the actual Sentry.io project and set `NEXT_PUBLIC_SENTRY_DSN` (+
+  `SENTRY_AUTH_TOKEN` for source maps) in `.env.local` and on Vercel — the
+  wiring from #39 is live but fails open/reports nothing until a real DSN
+  exists.

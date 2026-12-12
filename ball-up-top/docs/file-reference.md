@@ -15,6 +15,7 @@
 | Path | What it is / how it works |
 |------|---------------------------|
 | `ball-up-top/` | **The real project.** Next.js 16 + React 19 + TypeScript + Supabase. "A Letterboxd for sports." Everything interesting is here. |
+| `.github/workflows/ci.yml` | CI, added for issue #37. Lives here (repo root), not inside `ball-up-top/` — GitHub Actions only scans `.github/workflows/` at the true repo root. `defaults.run.working-directory: ball-up-top` on every job so `npm`/`supabase` commands actually run against the real app. Two jobs: `test` (lint, typecheck, vitest) and `migrations` (replays `ball-up-top/supabase/migrations/` against a fresh local Postgres via the Supabase CLI). |
 | `sports-letter/` | Abandoned Create-React-App prototype (the original name). Untouched CRA boilerplate + a stale `build/`. Superseded by `ball-up-top`. |
 | `sports-letter/my-app/` | A *second*, even emptier CRA scaffold nested inside the first. Pure `create-react-app` output, never edited. |
 | `.claude/`, `.agents/`, `.codex/`, `.impeccable/` | Config + skill bundles for AI coding agents (the "Impeccable" design-polish skill, hook scripts). Not application code; safe to ignore when reasoning about the app. |
@@ -30,8 +31,10 @@
 |------|--------------------|
 | `package.json` | Deps + scripts. `dev`/`build`/`start` = Next.js; `lint` = eslint; `test` = `vitest run`. Runtime deps: `next`, `react`, `@supabase/ssr` + `@supabase/supabase-js` (auth/db), `@balldontlie/sdk` + `dotenv` (used **only** by `scripts/`). |
 | `package-lock.json` | npm lockfile. |
-| `next.config.ts` | Sets baseline security response headers (`X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`) for every route, and forces `sw.js` to be served uncached as JS. **Deliberately no CSP** — the app styles with inline `style={{}}` everywhere, so a strict CSP would need `style-src 'unsafe-inline'` and is too risky to tune blind. |
+| `next.config.ts` | Sets baseline security response headers (`X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`) for every route, and forces `sw.js` to be served uncached as JS. **Deliberately no CSP** — the app styles with inline `style={{}}` everywhere, so a strict CSP would need `style-src 'unsafe-inline'` and is too risky to tune blind. Export is wrapped in `withSentryConfig` (from the `@sentry/nextjs/config` subpath) for source-map upload — a no-op without `SENTRY_AUTH_TOKEN`. |
 | `proxy.ts` | Next 16's renamed `middleware.ts`. Runs on (almost) every request and calls `updateSession()` to refresh the Supabase auth cookie. The `matcher` skips static assets, icons, and `sw.js`. |
+| `instrumentation.ts` | Next 16's stable server/edge instrumentation hook. `register()` calls `Sentry.init()` (no-op if `NEXT_PUBLIC_SENTRY_DSN` is unset); `onRequestError` is `Sentry.captureRequestError`, so uncaught Server Component/Route Handler/Server Action errors reach Sentry automatically. |
+| `instrumentation-client.ts` | Browser-side counterpart — `Sentry.init()` for the client, same fail-open DSN check. |
 | `tsconfig.json` | Standard Next TS config. Path alias `@/*` → project root. |
 | `eslint.config.mjs` | Flat ESLint config extending `eslint-config-next` (core-web-vitals + TS). Ignores `.next`, `build`, etc. |
 | `postcss.config.mjs` | Loads `@tailwindcss/postcss` — Tailwind v4's PostCSS plugin. |
@@ -81,7 +84,8 @@ Every data-fetching route follows the same shape: a thin **server** `page.tsx`
 | `layout.tsx` | Root layout. Loads the two Google fonts via `next/font/google` (⚠ don't add `axes` alongside fixed `weight` — silent blank-page bug). Sets all site metadata (title template, OpenGraph, Twitter, Apple-web-app tags), theme color. Server-fetches the current user with `getUser()` and passes it to `AppProvider` so there's no signed-out flash. Renders `RegisterSW`, `Nav`, `Toast`, the page, `Footer`. |
 | `globals.css` | The only real stylesheet. `@import "tailwindcss"` + all CSS custom properties (colors, spacing scale, radii). Global reset. Defines `.rm-slider` (rating slider), `.rm-pulse`/`.rm-toast` keyframes, `.bw-card` hover lift, `.bw-field`/`.bw-search` focus rings, the per-variant `.bw-btn--*` hover treatments (primary = accent glow + dashed arc, secondary = fill-from-bottom, ghost = growing underline), the 900px `.bw-detail-grid` collapse, and `prefers-reduced-motion` overrides. |
 | `page.tsx` | **Home.** Server component. Filters mock `MATCHES` into Live / Popular-this-week / Upcoming / Fight-cards sections; `getTopReviews(4)` for "Popular reviews"; `await getOnThisDay(6)` for "On this day in sports history" (real archive). Local `Section` helper for the heading + optional right-side action. |
-| `error.tsx` | Client error boundary. Branded "Something went wrong" with "Try again" (`reset()`) / "Back to home". |
+| `error.tsx` | Client error boundary. Branded "Something went wrong" with "Try again" (`retry()`) / "Back to home". Reports to Sentry via `Sentry.captureException(error)`. |
+| `global-error.tsx` | Root-layout crash boundary — catches what `error.tsx` can't, since errors there bubble past it. Must render its own `<html>`/`<body>` (no access to `globals.css`/layout), so its palette is a hand-copied subset of the dark theme's CSS variables. Also reports to Sentry. |
 | `not-found.tsx` | Branded 404 using the MJ ASCII art in an `EmptyState`. |
 | `manifest.ts` | PWA web manifest (name, `display: "standalone"`, colors, the three icon entries: `/icon`, `/apple-icon`, `/maskable-icon`). |
 | `robots.ts` | `robots.txt` generator — allows all except `/settings` and `/api/`, points at the sitemap. Uses `NEXT_PUBLIC_SITE_URL`. |
