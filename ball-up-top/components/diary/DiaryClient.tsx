@@ -4,7 +4,7 @@
 // sort/filter controls, and a per-sport breakdown. Auth is enforced by the
 // parent Server Component.
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, unstable_rethrow } from "next/navigation";
 import { MATCHES, SPORTS } from "@/lib/data";
 import { useApp } from "@/lib/app-store";
 import { deleteRatingAction } from "@/lib/actions/ratings";
@@ -77,7 +77,11 @@ export function DiaryClient({
       await deleteRatingAction(matchId);
       showToast("Removed from your diary");
       router.refresh();
-    } catch {
+    } catch (err) {
+      // deleteRatingAction redirects to /login if the session expired
+      // mid-request -- that must propagate past this catch, not be
+      // swallowed as a generic failure toast.
+      unstable_rethrow(err);
       showToast("Couldn't remove this rating. Try again.");
     }
   };
