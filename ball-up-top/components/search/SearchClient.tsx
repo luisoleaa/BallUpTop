@@ -71,6 +71,10 @@ export function SearchClient({
 
       startTransition(async () => {
         const res = await fetch(`/api/games/search?${params.toString()}`);
+        // A non-OK response (e.g. the route's own catch block) returns
+        // `{ error }` with no games/total/live fields -- bail out and keep
+        // whatever results are already on screen instead of blanking them.
+        if (!res.ok) return;
         const data = await res.json();
         // Guards against an older debounced request resolving after a
         // newer one and overwriting fresher results with stale ones.

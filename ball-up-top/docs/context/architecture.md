@@ -242,6 +242,24 @@ Dynamic route params are typed as `Promise<{ id: string }>` and awaited:
   there's no way to test a stricter one live in this environment without real risk of
   breaking pages.
 
+## Error monitoring (Sentry)
+
+`@sentry/nextjs`, wired via Next 16's stable `instrumentation.ts`
+(`register()` initializes the server/edge SDK, `onRequestError` is
+`Sentry.captureRequestError` — catches uncaught Server Component/Route
+Handler/Server Action errors automatically) and `instrumentation-client.ts`
+(browser-side `Sentry.init`). `app/error.tsx` and `app/global-error.tsx` (the
+latter newly added — previously only route-level `error.tsx` existed, nothing
+caught root-layout crashes) both call `Sentry.captureException(error)`.
+`next.config.ts` wraps its export with `withSentryConfig` (imported from the
+`@sentry/nextjs/config` subpath — not re-exported from the package root in
+this SDK version) for source-map upload. Same fail-open convention as
+`lib/redis.ts`: with `NEXT_PUBLIC_SENTRY_DSN` unset, every `Sentry.init` call
+is a no-op — the app behaves exactly as before, it just reports nothing, and
+the build still succeeds without `SENTRY_AUTH_TOKEN` (source maps just don't
+upload). Needs a real Sentry.io project + DSN to actually report anything in
+production; see `.env.example`.
+
 ## Known gotcha: `next/font/google` blank-page bug
 
 `axes` is only valid alongside `weight: "variable"`. Pairing it with fixed weights
@@ -277,8 +295,15 @@ deletion, postseason phrase search, and real team logos are all live — postsea
 rows stay `NULL`).
 
 Future schema changes: add a file to `supabase/migrations/` **and** apply it to the
-live project (by hand in the SQL editor, or via tooling). There's still no CI that
-runs these automatically.
+live project (by hand in the SQL editor, or via tooling).
+`../../.github/workflows/ci.yml`'s `migrations` job (the workflow lives at the repo
+root, one level above this `ball-up-top/` app — that's where GitHub Actions looks
+for `.github/workflows/`) now replays the whole folder against a fresh local Postgres on
+every push/PR (the same check that closed #38), but applying a migration to the
+*live* project is still a manual step — see `supabase/migrations/README.md`'s
+"Staging & rollback" section (closing #40) for the dry-run-then-backup process
+that step should follow, since the project's free Supabase tier has no
+automatic backups of its own.
 
 **Applied 2026-11-05**: `20261018000001` (`profiles.created_at`),
 `20261018000002` (`follows`), and `20261018000003` (`lists`/`list_items`) —
