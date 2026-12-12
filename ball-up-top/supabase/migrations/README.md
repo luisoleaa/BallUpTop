@@ -117,3 +117,9 @@ an empty database -- the same check used to close #38.
 | `20261007000004_add_live_rating_pulses_user_index.sql` | Adds a `(match_id, user_id, created_at)` index on `live_rating_pulses` to support the cooldown trigger's/pre-check's own-last-pulse lookup, which the existing `(match_id, created_at)` index doesn't cover. |
 | `20261007000005_revoke_pulse_cooldown_trigger_rpc_access.sql` | Revokes `EXECUTE` on `enforce_live_rating_pulse_cooldown()` from `public`/`anon`/`authenticated` — being `SECURITY DEFINER` made the trigger function independently callable via PostgREST's `/rpc/` endpoint by default (flagged by the security advisor); it's only ever meant to fire as a trigger. |
 | `20261007000006_add_chat_cooldown_trigger.sql` | Mirrors `20261007000003`-`20261007000005` for `live_chat_messages`: a `(match_id, user_id, created_at)` index, an `enforce_live_chat_message_cooldown()` advisory-lock trigger enforcing a 1-message-per-4s-per-user cooldown, and the same RPC-access revoke. Chat previously had no rate limiting at any layer. |
+
+## Applied 2026-12-11
+
+| File | What it does |
+|------|--------------|
+| `20261211000001_add_list_item_counts_view_and_match_rpc.sql` | Closes #31. Adds `list_item_counts` (a `security_invoker` view grouping `list_items` by `list_id`) and `get_list_ids_containing_match()` (a `security invoker`, `search_path`-pinned RPC joining `lists`/`list_items` in one query) so `lib/queries/lists.ts` no longer fetches full row sets or makes two sequential round trips just to produce a count or a membership check. Applied directly to the live project via the Supabase MCP tool; also dry-run against the local Docker stack (`db reset`) and spot-checked through PostgREST directly (not just `psql`) before applying live. |

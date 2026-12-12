@@ -90,6 +90,13 @@ when asked to extend the app, not a to-do list to work through unprompted.
   functional. This replaces the previously-fake "Set a reminder" button on
   upcoming matches, which now really adds the match to the signed-in user's
   watchlist.
+- **List count/membership queries now use database aggregates (#31)** —
+  `lib/queries/lists.ts`'s `withItemCounts()` reads from a new
+  `list_item_counts` Postgres view (grouped `count(*)` per list) instead of
+  fetching every `list_items` row and counting in JS, and
+  `getListIdsContainingMatch()` calls a new `get_list_ids_containing_match`
+  RPC (one SQL join) instead of two sequential queries. See
+  `supabase/migrations/20261211000001_add_list_item_counts_view_and_match_rpc.sql`.
 
 ## Open: unify the mock and real game systems
 

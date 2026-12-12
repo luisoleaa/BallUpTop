@@ -32,24 +32,21 @@ function toList(row: ListRow, itemCount: number): MatchList {
   };
 }
 
-// Item counts aren't a column to select directly -- same manual-merge
-// constraint as review like counts elsewhere in this codebase (no
-// aggregate-in-one-query via supabase-js) -- so this is one extra query
-// per call, fine at this scale.
+// Counts come from the list_item_counts view (grouped by Postgres, see its
+// migration), not a full list_items row fetch counted in JS.
 async function withItemCounts(rows: ListRow[]): Promise<MatchList[]> {
   if (rows.length === 0) return [];
   const supabase = await createClient();
-  const { data: items } = await supabase
-    .from("list_items")
-    .select("list_id")
+  const { data: counts } = await supabase
+    .from("list_item_counts")
+    .select("list_id,item_count")
     .in(
       "list_id",
       rows.map((r) => r.id),
     );
   const countByListId = new Map<string, number>();
-  for (const i of items ?? []) {
-    const id = i.list_id as string;
-    countByListId.set(id, (countByListId.get(id) ?? 0) + 1);
+  for (const c of counts ?? []) {
+    countByListId.set(c.list_id as string, c.item_count as number);
   }
   return rows.map((r) => toList(r, countByListId.get(r.id) ?? 0));
 }
@@ -131,22 +128,17 @@ export async function isMatchOnWatchlist(
 }
 
 // Which of a user's lists already contain this match -- backs the
-// "Add to list" picker's checked state.
+// "Add to list" picker's checked state. One RPC call (a join done in
+// Postgres) instead of "fetch all of the user's list ids" + "fetch
+// matching list_items" round trips.
 export async function getListIdsContainingMatch(
   userId: string,
   matchId: string,
 ): Promise<Set<string>> {
   const supabase = await createClient();
-  const { data: lists } = await supabase
-    .from("lists")
-    .select("id")
-    .eq("user_id", userId);
-  const listIds = (lists ?? []).map((l) => l.id as string);
-  if (listIds.length === 0) return new Set();
-  const { data: items } = await supabase
-    .from("list_items")
-    .select("list_id")
-    .eq("match_id", matchId)
-    .in("list_id", listIds);
-  return new Set((items ?? []).map((i) => i.list_id as string));
+  const { data } = await supabase.rpc("get_list_ids_containing_match", {
+    p_user_id: userId,
+    p_match_id: matchId,
+  });
+  return new Set((data ?? []) as string[]);
 }
