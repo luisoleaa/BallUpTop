@@ -12,6 +12,16 @@ import { useEffect } from "react";
 export function useBodyScrollLock() {
   useEffect(() => {
     const { body } = document;
+    // Once the body is already position:fixed (an outer modal locked it
+    // first), window.scrollY reads 0 -- there's nothing left to scroll.
+    // Re-deriving a "current scroll offset" here would stomp the outer
+    // lock's real offset with 0 for as long as this inner lock is mounted,
+    // visibly snapping the background to the top. Detect that case and
+    // skip re-locking: the outer lock already has it covered, and its own
+    // unmount will restore the real previous values.
+    const alreadyLocked = body.style.position === "fixed";
+    if (alreadyLocked) return;
+
     const scrollY = window.scrollY;
     const previous = {
       overflow: body.style.overflow,

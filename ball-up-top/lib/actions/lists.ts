@@ -5,15 +5,10 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { UNIQUE_VIOLATION_ERRCODE } from "@/lib/supabase/errors";
 
 type ActionResult = { error: string } | { ok: true };
 type CreateResult = { error: string } | { id: string };
-
-// Postgres's unique_violation code -- raised when a concurrent request
-// (double-click, two tabs) races this one to create the same row. In that
-// case the row exists either way, so it's treated as success rather than
-// surfacing the raw constraint-violation text.
-const UNIQUE_VIOLATION_ERRCODE = "23505";
 
 type RequireUserResult =
   | { error: string }
