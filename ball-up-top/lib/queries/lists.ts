@@ -37,13 +37,14 @@ function toList(row: ListRow, itemCount: number): MatchList {
 async function withItemCounts(rows: ListRow[]): Promise<MatchList[]> {
   if (rows.length === 0) return [];
   const supabase = await createClient();
-  const { data: counts } = await supabase
+  const { data: counts, error } = await supabase
     .from("list_item_counts")
     .select("list_id,item_count")
     .in(
       "list_id",
       rows.map((r) => r.id),
     );
+  if (error) throw new Error(error.message);
   const countByListId = new Map<string, number>();
   for (const c of counts ?? []) {
     countByListId.set(c.list_id as string, c.item_count as number);
@@ -136,9 +137,10 @@ export async function getListIdsContainingMatch(
   matchId: string,
 ): Promise<Set<string>> {
   const supabase = await createClient();
-  const { data } = await supabase.rpc("get_list_ids_containing_match", {
+  const { data, error } = await supabase.rpc("get_list_ids_containing_match", {
     p_user_id: userId,
     p_match_id: matchId,
   });
+  if (error) throw new Error(error.message);
   return new Set((data ?? []) as string[]);
 }
