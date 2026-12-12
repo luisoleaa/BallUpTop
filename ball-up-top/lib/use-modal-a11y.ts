@@ -5,6 +5,13 @@ import { useEffect, useRef, type RefObject } from "react";
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+// Every panel's markup puts its "Close" (X) button first in DOM order, ahead
+// of the actual form controls -- landing initial focus there would make a
+// keyboard/screen-reader user tab past it on every open just to reach the
+// control the modal exists for. data-modal-initial-focus-skip excludes it
+// from the initial-focus pick only; it's still a normal stop in the Tab trap.
+const INITIAL_FOCUS_SKIP_ATTR = "data-modal-initial-focus-skip";
+
 // Stack of currently-open modal panels, most-recently-opened last. AddToListModal
 // can open CreateListModal on top of itself (see useBodyScrollLock's comment on
 // the same nesting case) -- without this, both modals' Escape/Tab handlers would
@@ -35,7 +42,10 @@ export function useModalA11y(
     activeModals.push(panel);
     const previouslyFocused = document.activeElement as HTMLElement | null;
 
-    const first = panel.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+    const first =
+      panel.querySelector<HTMLElement>(
+        `${FOCUSABLE_SELECTOR}:not([${INITIAL_FOCUS_SKIP_ATTR}])`,
+      ) ?? panel.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
     (first ?? panel).focus();
 
     const handleKeyDown = (e: KeyboardEvent) => {

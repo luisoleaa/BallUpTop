@@ -28,6 +28,12 @@ export function Toast() {
     >
       {toast && (
         <div
+          // Keyed on the toast's id (unique even for repeated text, see
+          // app-store.tsx's showToast) so two consecutive identical
+          // messages still force React to remove and re-insert this node
+          // -- a same-text update alone wouldn't touch the DOM, and an
+          // aria-live region only announces on an actual mutation.
+          key={toast.id}
           className="rm-toast"
           style={{
             background: "var(--text)",
@@ -44,7 +50,7 @@ export function Toast() {
           }}
         >
           <Icon name="check" size={17} stroke="var(--bg)" sw={3} />
-          {toast}
+          {toast.message}
         </div>
       )}
     </div>

@@ -9,6 +9,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { createClient } from "./supabase/client";
@@ -23,7 +24,7 @@ interface AppContextValue {
   signOut: () => Promise<void>;
   ratingsByMatch: Record<string, Rating>;
   refreshRatings: () => Promise<void>;
-  toast: string | null;
+  toast: { message: string; id: number } | null;
   showToast: (msg: string) => void;
   hideScores: boolean;
   toggleHideScores: () => void;
@@ -39,9 +40,14 @@ export function AppProvider({
   initialUser: User | null;
 }) {
   const [user, setUser] = useState<User | null>(initialUser);
-  const [ratingsByMatch, setRatingsByMatch] = useState<Record<string, Rating>>({});
-  const [toast, setToast] = useState<string | null>(null);
+  const [ratingsByMatch, setRatingsByMatch] = useState<Record<string, Rating>>(
+    {},
+  );
+  const [toast, setToast] = useState<{ message: string; id: number } | null>(
+    null,
+  );
   const [hideScores, setHideScores] = useState(false);
+  const toastIdRef = useRef(0);
 
   // Reads the persisted preference after mount, not during SSR (localStorage
   // isn't available server-side), so the first client render matches SSR.
@@ -77,7 +83,10 @@ export function AppProvider({
 
   const loadRatings = useCallback(async (userId: string) => {
     const supabase = createClient();
-    const { data } = await supabase.from("ratings").select("*").eq("user_id", userId);
+    const { data } = await supabase
+      .from("ratings")
+      .select("*")
+      .eq("user_id", userId);
     const map: Record<string, Rating> = {};
     ((data as RatingRow[]) ?? []).forEach((row) => {
       map[row.match_id] = toRating(row);
@@ -100,13 +109,36 @@ export function AppProvider({
     await supabase.auth.signOut();
   }, []);
 
+  // Each toast gets a fresh id, even if the message text repeats, so the
+  // state update is never bailed out as a no-op (React skips re-rendering
+  // when a setState call's value is reference/value-equal to the current
+  // state) -- without a unique id, two identical consecutive messages
+  // (e.g. "Logged to your diary" fired twice within the 2200ms window)
+  // would never produce a DOM mutation, so the aria-live region in
+  // Toast.tsx would silently fail to announce the second one. The id
+  // check in the timeout also stops an older toast's timer from clearing
+  // a newer toast that superseded it before the 2200ms was up.
   const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 2200);
+    const id = ++toastIdRef.current;
+    setToast({ message: msg, id });
+    setTimeout(() => {
+      setToast((prev) => (prev?.id === id ? null : prev));
+    }, 2200);
   }, []);
 
   return (
-    <AppContext.Provider value={{ user, signOut, ratingsByMatch, refreshRatings, toast, showToast, hideScores, toggleHideScores }}>
+    <AppContext.Provider
+      value={{
+        user,
+        signOut,
+        ratingsByMatch,
+        refreshRatings,
+        toast,
+        showToast,
+        hideScores,
+        toggleHideScores,
+      }}
+    >
       {children}
     </AppContext.Provider>
   );

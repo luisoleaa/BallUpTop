@@ -107,6 +107,7 @@ export function CreateListModal({
           <button
             onClick={close}
             aria-label="Close"
+            data-modal-initial-focus-skip
             style={{
               marginLeft: "auto",
               border: "none",

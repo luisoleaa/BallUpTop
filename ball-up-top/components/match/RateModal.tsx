@@ -125,6 +125,7 @@ export function RateModal({
           <button
             onClick={close}
             aria-label="Close"
+            data-modal-initial-focus-skip
             style={{
               border: "none",
               background: "var(--surface-2)",
