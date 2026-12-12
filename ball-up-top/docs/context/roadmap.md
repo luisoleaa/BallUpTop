@@ -90,6 +90,18 @@ when asked to extend the app, not a to-do list to work through unprompted.
   functional. This replaces the previously-fake "Set a reminder" button on
   upcoming matches, which now really adds the match to the signed-in user's
   watchlist.
+- **Real component/integration test coverage added (12/12/2026)**:
+  `@testing-library/react`/`jest-dom`/`user-event` + a `jsdom` Vitest
+  environment (`vitest.setup.ts`). Previously every `*.test.ts` file tested
+  only pure logic. New coverage: `RateModal`'s full save/edit/delete flow
+  (quick-pick rating, live toggle, tags, review text, pre-filling from an
+  existing log, disabled states), `LoginClient`'s sign-in/sign-up form
+  (mode toggle, reason banners, `from`/reason-based redirect target
+  resolution including rejecting an unsafe `from`, server error display,
+  the post-signup "check your email" screen), and `ListDetailClient`'s
+  delete-list confirm/cancel flow and remove-from-list action (including
+  the watchlist's delete control being hidden even for its owner, and
+  non-owners seeing neither control).
 
 ## Open: unify the mock and real game systems
 
@@ -119,5 +131,3 @@ accounts.
 
 - A `ratingMode` stars-vs-numeric toggle (see design-system.md) — never adopted.
 - A full CSP — skipped for now, see architecture.md's PWA/hardening section.
-- Real test coverage beyond the current unit tests on pure helpers — no
-  component/integration tests yet (no testing-library installed).
