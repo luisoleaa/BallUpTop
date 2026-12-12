@@ -2,9 +2,10 @@
 
 // Small modal for creating a new list -- overlay/panel markup mirrors
 // RateModal's, with a title + description form instead of a rating form.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createListAction } from "@/lib/actions/lists";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+import { useModalA11y } from "@/lib/use-modal-a11y";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { Label } from "../ui/Label";
@@ -21,6 +22,7 @@ export function CreateListModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [show, setShow] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useBodyScrollLock();
 
@@ -32,6 +34,8 @@ export function CreateListModal({
     setShow(false);
     setTimeout(onClose, 220);
   };
+
+  useModalA11y(panelRef, close);
 
   const save = async () => {
     setSaving(true);
@@ -68,6 +72,11 @@ export function CreateListModal({
         }}
       />
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="New list"
+        tabIndex={-1}
         style={{
           position: "relative",
           background: "var(--bg)",

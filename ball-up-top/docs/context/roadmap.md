@@ -90,6 +90,13 @@ when asked to extend the app, not a to-do list to work through unprompted.
   functional. This replaces the previously-fake "Set a reminder" button on
   upcoming matches, which now really adds the match to the signed-in user's
   watchlist.
+- **A11y: toast announcements + modal focus trap (#29, #30)** — `Toast.tsx`
+  is now a persistent `role="status"`/`aria-live="polite"` region so screen
+  readers announce each new toast. `RateModal`, `CreateListModal`, and
+  `AddToListModal` all get `role="dialog"`/`aria-modal`, a focus trap, and
+  Escape-to-close via the new shared `lib/use-modal-a11y.ts` hook, which
+  also tracks a stack of open modals so the nested
+  AddToListModal→CreateListModal case closes/traps the right one.
 
 ## Open: unify the mock and real game systems
 

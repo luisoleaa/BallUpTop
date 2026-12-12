@@ -3,10 +3,11 @@
 // Picker opened from a match page: toggle the match in/out of any of the
 // viewer's lists, or create a new one inline. Overlay/panel markup mirrors
 // RateModal's.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addToListAction, removeFromListAction } from "@/lib/actions/lists";
 import type { MatchList } from "@/lib/queries/lists";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+import { useModalA11y } from "@/lib/use-modal-a11y";
 import { Icon } from "../ui/Icon";
 import { Label } from "../ui/Label";
 import { CreateListModal } from "./CreateListModal";
@@ -29,6 +30,7 @@ export function AddToListModal({
   const [pending, setPending] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [localLists, setLocalLists] = useState(lists);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useBodyScrollLock();
 
@@ -40,6 +42,8 @@ export function AddToListModal({
     setShow(false);
     setTimeout(onClose, 220);
   };
+
+  useModalA11y(panelRef, close);
 
   const toggle = async (listId: string) => {
     setPending(listId);
@@ -82,6 +86,11 @@ export function AddToListModal({
           }}
         />
         <div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Add to list"
+          tabIndex={-1}
           style={{
             position: "relative",
             background: "var(--bg)",

@@ -187,7 +187,7 @@ the rest = one folder per route area.
 |------|--------------------|
 | `MatchCard.tsx` | The standard match tile: sport chip + status pill, both sides (crest / name / score, score hidden when `hideScores`), community rating or "Not yet rated", and either "You rated X" or the log count. |
 | `MatchDetailClient.tsx` | The big one — client half of the match page. Scoreboard (with the spoiler mask: for finished matches when `hideScores`, hides the score **and** the winner-dimming hint behind a "Reveal score" button). Merges real fan reviews (`realReviews`) above the mock `SeedReview`s into one `DisplayReview[]` list; real ones get `ReviewActions`. Right column: community-rating card with the **synthetic** distribution bars, and either the user's existing rating (with Edit) or a "Rate this match" CTA. Opens `RateModal`; on save calls `saveRatingAction`, toasts "Logged to your diary", refreshes. |
-| `RateModal.tsx` | Centered modal dialog (web adaptation of the mockup's mobile bottom sheet). `RatingSlider` + "watched live" checkbox + tag pills + optional review textarea. Pre-fills from `existing` when editing. Enter/exit transition via a `show` flag. |
+| `RateModal.tsx` | Centered modal dialog (web adaptation of the mockup's mobile bottom sheet). `RatingSlider` + "watched live" checkbox + tag pills + optional review textarea. Pre-fills from `existing` when editing. Enter/exit transition via a `show` flag. `role="dialog"`/focus trap/Escape-to-close via `lib/use-modal-a11y.ts` (shared with `CreateListModal`/`AddToListModal`). |
 | `ReviewActions.tsx` | Like + Report buttons under a **real** fan review (needs a `ratingId`; not shown on mock seed reviews). Optimistic like toggle with rollback on error; report is one-shot ("Reported"). Guests are bounced to `/login?reason=rate`. |
 
 ### `components/browse/`, `diary/`, `event/`, `games/`, `search/`, `auth/`, `settings/`
@@ -224,7 +224,7 @@ the rest = one folder per route area.
 | `StatusPill` / `SportChip` / `TagPill` | (grouped above) — all pure presentational. |
 | `BackLink.tsx` | "‹ Back" link atop detail pages (`href` defaults to `/`). Was duplicated inline in two places. |
 | `EmptyState.tsx` | Centered ASCII-art illustration (`invert` + `mixBlendMode: screen` + per-image `opacity`) over a title/subtitle. Plain `<img>` (one source file hangs in the Next image optimizer). Used by the 404 and the three empty states. |
-| `Toast.tsx` | `"use client"`. Fixed bottom-center toast bound to `useApp().toast`, check icon + message, `.rm-toast` slide-in. |
+| `Toast.tsx` | `"use client"`. Fixed bottom-center toast bound to `useApp().toast`, check icon + message, `.rm-toast` slide-in. The outer wrapper stays mounted with `role="status"`/`aria-live="polite"` so screen readers announce each new message (unmounting the whole region per-toast isn't reliably announced). |
 | `Skeleton.tsx` | Pulsing placeholder block (reuses `.rm-pulse`). Building block for every `loading.tsx`. |
 
 ---

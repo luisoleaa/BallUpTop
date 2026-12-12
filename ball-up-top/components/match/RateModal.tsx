@@ -2,10 +2,11 @@
 
 // Modal for logging/editing a rating: slider, live toggle, tags, review text.
 // Pre-fills from `existing` when editing an already-logged match.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TAGS } from "@/lib/data";
 import type { Match, UserLog } from "@/lib/types";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+import { useModalA11y } from "@/lib/use-modal-a11y";
 import { Button } from "../ui/Button";
 import { Crest } from "../ui/Crest";
 import { Icon } from "../ui/Icon";
@@ -38,6 +39,7 @@ export function RateModal({
   const [tags, setTags] = useState<string[]>(existing?.tags ?? []);
   const [review, setReview] = useState(existing?.review ?? "");
   const [show, setShow] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useBodyScrollLock();
 
@@ -49,6 +51,8 @@ export function RateModal({
     setShow(false);
     setTimeout(onClose, 220);
   };
+
+  useModalA11y(panelRef, close);
 
   const toggleTag = (t: string) =>
     setTags((p) => (p.includes(t) ? p.filter((x) => x !== t) : [...p, t]));
@@ -76,6 +80,11 @@ export function RateModal({
         }}
       />
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Rate ${match.a.abbr} v ${match.b.abbr}`}
+        tabIndex={-1}
         style={{
           position: "relative",
           background: "var(--bg)",
