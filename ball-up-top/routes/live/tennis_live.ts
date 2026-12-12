@@ -74,8 +74,12 @@ const STATE: Record<EspnTennisCompetition["status"]["type"]["state"], string> =
 
 function toPlayer(c: EspnTennisCompetitor, started: boolean): liveTeam {
   const name = c.athlete.shortName ?? c.athlete.displayName;
+  // Trimmed and split on a run of whitespace (not a single space) so a
+  // stray leading/trailing/doubled space in ESPN's displayName can't make
+  // .pop() return "" and silently empty the abbreviation.
   const abbr = c.athlete.displayName
-    .split(" ")
+    .trim()
+    .split(/\s+/)
     .pop()!
     .slice(0, 3)
     .toUpperCase();
