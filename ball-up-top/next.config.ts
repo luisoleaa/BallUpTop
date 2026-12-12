@@ -1,5 +1,6 @@
 import { networkInterfaces } from "os";
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 // Auto-detects this machine's own LAN-facing IPv4 address instead of
 // hardcoding one -- a literal IP here would only ever match the machine it
@@ -64,4 +65,11 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// org/project/authToken come from SENTRY_ORG/SENTRY_PROJECT/SENTRY_AUTH_TOKEN
+// env vars -- unset (no auth token yet), this silently skips source-map
+// upload rather than failing the build, same fail-open pattern as the rest
+// of the app's optional integrations (see lib/redis.ts).
+export default withSentryConfig(nextConfig, {
+  silent: true,
+  widenClientFileUpload: true,
+});

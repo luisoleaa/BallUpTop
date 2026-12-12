@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { UNIQUE_VIOLATION_ERRCODE } from "@/lib/supabase/errors";
 
 export async function toggleReviewLikeAction(
   ratingId: string,
@@ -40,7 +41,7 @@ export async function toggleReviewLikeAction(
     // the composite PK (user_id, rating_id) rejects the second insert with
     // a unique violation. Treat that as "already liked" (idempotent)
     // instead of surfacing the raw constraint error as a confusing toast.
-    if (error.code === "23505") return { liked: true };
+    if (error.code === UNIQUE_VIOLATION_ERRCODE) return { liked: true };
     return { error: error.message };
   }
   return { liked: true };
