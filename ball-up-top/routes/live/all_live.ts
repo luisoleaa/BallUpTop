@@ -7,6 +7,7 @@ import { getLiveNbaGames, getNbaGamesById } from "./nba_live";
 import { getLiveNflGames, getNflGamesById } from "./nfl_live";
 import { getLiveNhlGames, getNhlGamesById } from "./nhl_live";
 import { getLiveSoccerGames, getSoccerGamesById } from "./soccer_live";
+import { getLiveTennisGames, getTennisGamesById } from "./tennis_live";
 import { getLiveUfcGames, getUfcGamesById } from "./ufc_live";
 import { getRedis } from "@/lib/redis";
 
@@ -40,6 +41,7 @@ const PROVIDERS: Record<LiveSport, LiveProvider> = {
   soccer: { today: getLiveSoccerGames, byIds: getSoccerGamesById },
   ufc: { today: getLiveUfcGames, byIds: getUfcGamesById },
   nhl: { today: getLiveNhlGames, byIds: getNhlGamesById },
+  tennis: { today: getLiveTennisGames, byIds: getTennisGamesById },
 };
 
 // Logs a rejected provider settlement instead of silently dropping it --
