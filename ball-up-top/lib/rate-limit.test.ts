@@ -8,10 +8,30 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
+// Controls checkRateLimit's two fail-open branches (limiter unavailable,
+// limiter.limit() throwing) without touching a real Redis/Upstash service.
+const { mockLimit, mockGetRedis } = vi.hoisted(() => ({
+  mockLimit: vi.fn(),
+  mockGetRedis: vi.fn(),
+}));
+
+vi.mock("@upstash/ratelimit", () => ({
+  Ratelimit: class {
+    static slidingWindow() {
+      return "stub-sliding-window";
+    }
+    limit = mockLimit;
+  },
+}));
+
+vi.mock("@/lib/redis", () => ({
+  getRedis: mockGetRedis,
+}));
+
 // Importing lib/rate-limit.ts transitively imports lib/redis.ts, which calls
 // Redis.fromEnv() -- harmless in a test environment with no Upstash env vars
 // set, since that only console.warns rather than throwing.
-import { getClientIp } from "./rate-limit";
+import { checkRateLimit, getClientIp } from "./rate-limit";
 
 beforeEach(() => {
   headerStore.clear();
@@ -78,5 +98,38 @@ describe("getClientIp on an untrusted host (#35)", () => {
     vi.unstubAllEnvs();
     headerStore.set("x-real-ip", "9.9.9.9");
     expect(await getClientIp()).toBe("unknown");
+  });
+});
+
+describe("checkRateLimit", () => {
+  beforeEach(() => {
+    mockLimit.mockReset();
+    mockGetRedis.mockReset();
+  });
+
+  it("fails open when Redis itself is unavailable", async () => {
+    mockGetRedis.mockReturnValue(null);
+    // A bucket not used by any other test in this file -- getLimiter caches
+    // per-bucket in a module-level Map, so reusing one could read a limiter
+    // built in a previous test instead of exercising this test's mock.
+    expect(await checkRateLimit("live-api", "1.2.3.4")).toEqual({
+      success: true,
+    });
+  });
+
+  it("fails open when the limiter itself throws", async () => {
+    mockGetRedis.mockReturnValue({});
+    mockLimit.mockRejectedValueOnce(new Error("boom"));
+    expect(await checkRateLimit("action", "user-1")).toEqual({
+      success: true,
+    });
+  });
+
+  it("returns the limiter's own result on success", async () => {
+    mockGetRedis.mockReturnValue({});
+    mockLimit.mockResolvedValueOnce({ success: false });
+    expect(await checkRateLimit("auth", "9.9.9.9")).toEqual({
+      success: false,
+    });
   });
 });
