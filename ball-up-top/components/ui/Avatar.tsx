@@ -16,12 +16,19 @@ export function avatarColor(seed: string): string {
   return PALETTE[Math.abs(hash) % PALETTE.length];
 }
 
-function initials(name: string): string {
+// Exported for testing. Array.from (not plain string indexing/slicing)
+// splits by Unicode code point, not UTF-16 code unit -- a name starting
+// with an astral-plane character (most emoji) is stored as a surrogate
+// pair, and word[0]/slice(0, 2) would otherwise grab only one half of it.
+export function initials(name: string): string {
   const trimmed = name.trim();
   if (!trimmed) return "?";
   const words = trimmed.split(/\s+/);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  return trimmed.slice(0, 2).toUpperCase();
+  const firstCodePoint = (word: string) => Array.from(word)[0] ?? "";
+  if (words.length >= 2) {
+    return (firstCodePoint(words[0]) + firstCodePoint(words[1])).toUpperCase();
+  }
+  return Array.from(trimmed).slice(0, 2).join("").toUpperCase();
 }
 
 export function Avatar({
