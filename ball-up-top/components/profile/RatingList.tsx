@@ -3,7 +3,7 @@
 // Presentational only -- callers resolve `ratings` against mock+real
 // matches before passing them in.
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Match, Rating } from "@/lib/types";
 import type { ReactNode } from "react";
 import { Avatar } from "../ui/Avatar";
@@ -33,9 +33,14 @@ export function RatingList({
   authorByRatingId?: Map<string, RatingAuthor>;
   // When set, each row gets an inline remove button (only /diary passes
   // this -- a profile/activity row isn't the viewer's own rating to delete).
-  onDelete?: (matchId: string) => void;
+  onDelete?: (matchId: string) => void | Promise<void>;
 }) {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  // Keyed by rating id so Cancel can return focus to the trash button it
+  // replaced -- removing the focused element (the trash button) on click
+  // would otherwise reset focus to <body> for keyboard/screen-reader users.
+  const trashButtons = useRef<Map<string, HTMLButtonElement>>(new Map());
   const rated = ratings
     .map((r) => ({ r, match: matches.find((m) => m.id === r.matchId) }))
     .filter((x): x is { r: Rating; match: Match } => Boolean(x.match));
@@ -131,30 +136,42 @@ export function RatingList({
                 (confirmingId === r.id ? (
                   <div style={{ display: "flex", gap: 2, flexShrink: 0 }}>
                     <button
-                      onClick={() => {
-                        onDelete(m.id);
-                        setConfirmingId(null);
+                      autoFocus
+                      disabled={deletingId === r.id}
+                      onClick={async () => {
+                        setDeletingId(r.id);
+                        try {
+                          await onDelete(m.id);
+                        } finally {
+                          setDeletingId(null);
+                          setConfirmingId(null);
+                        }
                       }}
                       aria-label="Confirm remove from diary"
                       style={{
                         border: "none",
                         background: "transparent",
-                        cursor: "pointer",
+                        cursor: deletingId === r.id ? "default" : "pointer",
                         padding: "4px 8px",
                         fontSize: 12,
                         fontWeight: 700,
                         color: "#ff6b6b",
+                        opacity: deletingId === r.id ? 0.6 : 1,
                       }}
                     >
-                      Remove
+                      {deletingId === r.id ? "Removing…" : "Remove"}
                     </button>
                     <button
-                      onClick={() => setConfirmingId(null)}
+                      disabled={deletingId === r.id}
+                      onClick={() => {
+                        setConfirmingId(null);
+                        trashButtons.current.get(r.id)?.focus();
+                      }}
                       aria-label="Cancel remove from diary"
                       style={{
                         border: "none",
                         background: "transparent",
-                        cursor: "pointer",
+                        cursor: deletingId === r.id ? "default" : "pointer",
                         padding: "4px 8px",
                         fontSize: 12,
                         fontWeight: 700,
@@ -166,6 +183,10 @@ export function RatingList({
                   </div>
                 ) : (
                   <button
+                    ref={(el) => {
+                      if (el) trashButtons.current.set(r.id, el);
+                      else trashButtons.current.delete(r.id);
+                    }}
                     onClick={() => setConfirmingId(r.id)}
                     aria-label="Remove from diary"
                     style={{
