@@ -70,18 +70,27 @@ export function SearchClient({
       });
 
       startTransition(async () => {
-        const res = await fetch(`/api/games/search?${params.toString()}`);
-        // A non-OK response (e.g. the route's own catch block) returns
-        // `{ error }` with no games/total/live fields -- bail out and keep
-        // whatever results are already on screen instead of blanking them.
-        if (!res.ok) return;
-        const data = await res.json();
-        // Guards against an older debounced request resolving after a
-        // newer one and overwriting fresher results with stale ones.
-        if (cancelled) return;
-        setGames(data.games);
-        setTotal(data.total);
-        setLive(data.live);
+        try {
+          const res = await fetch(`/api/games/search?${params.toString()}`);
+          // A non-OK response (e.g. the route's own catch block) returns
+          // `{ error }` with no games/total/live fields, and a cancelled
+          // (superseded by a newer debounced request) response isn't worth
+          // parsing at all -- bail out either way and keep whatever
+          // results are already on screen instead of blanking them.
+          if (!res.ok || cancelled) return;
+          const data = await res.json();
+          // Re-checked: cancellation can also happen while res.json() was
+          // still parsing, which would otherwise overwrite fresher results
+          // with stale ones.
+          if (cancelled) return;
+          setGames(data.games);
+          setTotal(data.total);
+          setLive(data.live);
+        } catch {
+          // Network failure (offline, DNS, aborted connection) -- leave
+          // whatever results are already on screen rather than letting
+          // this surface as an unhandled rejection.
+        }
       });
     }, 300);
     return () => {
