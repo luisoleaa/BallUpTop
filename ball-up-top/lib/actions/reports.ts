@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { UNIQUE_VIOLATION_ERRCODE } from "@/lib/supabase/errors";
 
 export async function reportReviewAction(
   ratingId: string,
@@ -18,6 +19,11 @@ export async function reportReviewAction(
   const { error } = await supabase
     .from("reports")
     .insert({ reporter_id: user.id, rating_id: ratingId });
-  if (error) return { error: error.message };
+  if (error) {
+    if (error.code === UNIQUE_VIOLATION_ERRCODE) {
+      return { error: "You've already reported this review." };
+    }
+    return { error: error.message };
+  }
   return { ok: true };
 }
