@@ -2,6 +2,7 @@
 // mlb_games, unified via the game_search view).
 import { createClient } from "@/lib/supabase/server";
 import { etDateKey } from "@/routes/live/live";
+import { UNDEFINED_COLUMN_ERRCODE } from "@/lib/supabase/errors";
 
 export type GameSport = "nba" | "nfl" | "mlb";
 
@@ -112,7 +113,7 @@ async function hasExtendedColumns(
   // null lets the next call retry.
   if (!error) {
     extendedColumnsAvailable = true;
-  } else if (error.code === "42703") {
+  } else if (error.code === UNDEFINED_COLUMN_ERRCODE) {
     extendedColumnsAvailable = false;
   }
   return extendedColumnsAvailable ?? false;
@@ -181,6 +182,13 @@ export async function searchGames({
   return { games, total: count ?? 0 };
 }
 
+// Exported for testing: Date.UTC(year, 1, 29) on a non-leap year normalizes
+// forward to March 1, which would otherwise make every non-leap past year's
+// "on this day" window land on March 1-2 instead of correctly having no
+// Feb 29 games at all.
+export const isLeapYear = (y: number): boolean =>
+  (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+
 // Real completed games from today's calendar date across past years -- "On
 // this day in sports history" on the home page. game_search has no
 // day-of-year index to filter on directly, so this checks a handful of
@@ -204,6 +212,7 @@ export async function getOnThisDay(limit = 6): Promise<GameSearchResult[]> {
   const perYear = await Promise.all(
     Array.from({ length: YEARS_TO_CHECK }, (_, i) => currentYear - 1 - i).map(
       async (year) => {
+        if (month === 1 && day === 29 && !isLeapYear(year)) return null;
         const from = new Date(Date.UTC(year, month, day));
         const to = new Date(Date.UTC(year, month, day + 1));
         // "finished" is sport-agnostic via score presence -- the status string
