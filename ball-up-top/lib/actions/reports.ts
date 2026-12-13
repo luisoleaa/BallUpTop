@@ -2,11 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit } from "@/lib/rate-limit";
-
-// Postgres unique-violation code, raised by the reports_reporter_id_rating_id_key
-// constraint (supabase/migrations/20261213000001_unique_reporter_rating_on_reports.sql)
-// when the same user reports the same review twice.
-const UNIQUE_VIOLATION_ERRCODE = "23505";
+import { UNIQUE_VIOLATION_ERRCODE } from "@/lib/supabase/errors";
 
 export async function reportReviewAction(
   ratingId: string,
