@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateLogInput } from "./validate-log-input";
+import { REVIEW_MAX_LEN, validateLogInput } from "./validate-log-input";
 
 function log(overrides: Partial<Parameters<typeof validateLogInput>[0]> = {}) {
   return { rating: 7.5, review: "", tags: [], live: false, ...overrides };
@@ -35,6 +35,24 @@ describe("validateLogInput", () => {
   it("rejects a tag outside the fixed vocabulary", () => {
     expect(
       validateLogInput(log({ tags: ["<script>alert(1)</script>"] })),
+    ).not.toBeNull();
+  });
+
+  it("accepts a review at the max length", () => {
+    expect(
+      validateLogInput(log({ review: "a".repeat(REVIEW_MAX_LEN) })),
+    ).toBeNull();
+  });
+
+  it("rejects a review over the max length", () => {
+    expect(
+      validateLogInput(log({ review: "a".repeat(REVIEW_MAX_LEN + 1) })),
+    ).not.toBeNull();
+  });
+
+  it("rejects a non-string review", () => {
+    expect(
+      validateLogInput(log({ review: 12345 as unknown as string })),
     ).not.toBeNull();
   });
 });
