@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   escapeLike,
   getOnThisDayBlurb,
+  isLeapYear,
   parsePlayoffPhrase,
   type GameSearchResult,
 } from "./games";
@@ -104,5 +105,23 @@ describe("getOnThisDayBlurb", () => {
 
   it("returns an empty string when a score is missing", () => {
     expect(getOnThisDayBlurb(game({ home_team_score: null }))).toBe("");
+  });
+});
+
+describe("isLeapYear", () => {
+  it("accepts a year divisible by 4", () => {
+    expect(isLeapYear(2024)).toBe(true);
+  });
+
+  it("rejects a year not divisible by 4", () => {
+    expect(isLeapYear(2023)).toBe(false);
+  });
+
+  it("rejects a century year not divisible by 400", () => {
+    expect(isLeapYear(1900)).toBe(false);
+  });
+
+  it("accepts a century year divisible by 400", () => {
+    expect(isLeapYear(2000)).toBe(true);
   });
 });
