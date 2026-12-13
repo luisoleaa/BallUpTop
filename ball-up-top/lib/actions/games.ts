@@ -15,8 +15,14 @@ export async function incrementGameView(sport: GameSport, id: number) {
   if (!success) return;
 
   const supabase = await createClient();
-  await supabase.rpc("increment_game_search_count", {
+  const { error } = await supabase.rpc("increment_game_search_count", {
     p_sport: sport,
     p_id: id,
   });
+  // A view-count bump failing should never surface to the user (the page
+  // already rendered), but swallowing it entirely hides real problems like
+  // the RPC being renamed or dropped -- log it so it shows up server-side.
+  if (error) {
+    console.error("increment_game_search_count failed:", error.message);
+  }
 }

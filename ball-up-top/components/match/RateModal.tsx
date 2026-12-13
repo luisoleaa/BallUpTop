@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { TAGS } from "@/lib/data";
 import type { Match, UserLog } from "@/lib/types";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+import { REVIEW_MAX_LEN } from "@/lib/validate-log-input";
 import { Button } from "../ui/Button";
 import { Crest } from "../ui/Crest";
 import { Icon } from "../ui/Icon";
@@ -211,6 +212,7 @@ export function RateModal({
           value={review}
           onChange={(e) => setReview(e.target.value)}
           placeholder="Add a review (optional)…"
+          maxLength={REVIEW_MAX_LEN}
           rows={3}
           className="bw-field"
           style={{
