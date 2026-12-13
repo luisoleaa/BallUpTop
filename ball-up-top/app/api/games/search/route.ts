@@ -4,6 +4,7 @@
 // live/upcoming games (searchLiveGames(), covers all 6 LIVE_SPORTS -- the
 // archive only ever has nba/nfl/mlb).
 import { NextRequest, NextResponse } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { searchGames, type GameSport } from "@/lib/queries/games";
 import { searchLiveGames } from "@/lib/queries/matches";
 import { LIVE_SPORTS, type LiveSport } from "@/routes/live/live";
@@ -55,6 +56,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("GET /api/games/search failed", error);
+    Sentry.captureException(error);
     return NextResponse.json(
       { error: "Failed to search games" },
       { status: 500 },

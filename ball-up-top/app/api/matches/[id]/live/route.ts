@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { getAnyMatch } from "@/lib/queries/matches";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
@@ -22,6 +23,7 @@ export async function GET(
     return Response.json({ match });
   } catch (error) {
     console.error(`GET /api/matches/${id}/live failed`, error);
+    Sentry.captureException(error);
     return Response.json({ error: "Failed to fetch match" }, { status: 500 });
   }
 }
