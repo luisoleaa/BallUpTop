@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, unstable_rethrow } from "next/navigation";
 import { useApp } from "@/lib/app-store";
 import {
   deleteAccountAction,
@@ -44,6 +44,12 @@ export function SettingsClient({
     try {
       await deleteAccountAction();
     } catch (err) {
+      // deleteAccountAction ends with redirect("/") on success -- that
+      // throws a NEXT_REDIRECT-shaped error even for a direct action call
+      // like this one, so it must be let through, or a successful deletion
+      // shows a raw "NEXT_REDIRECT" toast right after the user's account
+      // and data are already gone.
+      unstable_rethrow(err);
       setDeleting(false);
       showToast(
         err instanceof Error ? err.message : "Couldn't delete account.",
