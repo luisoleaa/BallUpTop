@@ -24,7 +24,7 @@ export function DiaryClient({
   realMatches: Match[];
 }) {
   const router = useRouter();
-  const { showToast } = useApp();
+  const { showToast, refreshRatings } = useApp();
   const [sport, setSport] = useState<"all" | SportSlug>("all");
   const [sortBy, setSortBy] = useState<SortBy>("newest");
 
@@ -76,6 +76,7 @@ export function DiaryClient({
     try {
       await deleteRatingAction(matchId);
       showToast("Removed from your diary");
+      await refreshRatings();
       router.refresh();
     } catch {
       showToast("Couldn't remove this rating. Try again.");
