@@ -46,9 +46,14 @@ export async function syncMatchStatusCache(
   status: MatchStatus,
 ): Promise<void> {
   const service = createServiceClient();
-  await service
+  const { error } = await service
     .from("match_status_cache")
     .upsert({ match_id: matchId, status }, { onConflict: "match_id" });
+  // supabase-js returns { error } on a query-level failure (bad RLS grant,
+  // constraint violation, schema drift) rather than throwing -- without
+  // this check, resolveMatchStatus's own try/catch (which exists
+  // specifically to log this failure mode) would never actually engage.
+  if (error) throw new Error(error.message);
 }
 
 // De-dupes concurrent cache-miss resolutions of the same match within this

@@ -39,22 +39,29 @@ export async function getUserRatingForMatch(
   matchId: string,
 ): Promise<Rating | null> {
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("ratings")
     .select("*")
     .eq("user_id", userId)
     .eq("match_id", matchId)
     .maybeSingle();
+  // Unlike getReviewLikeCounts above, this result drives the match page's
+  // own rate/edit CTA -- a swallowed error here would look exactly like
+  // "this user never rated this match" instead of a failed query.
+  if (error) throw new Error(error.message);
   return data ? toRating(data as RatingRow) : null;
 }
 
 export async function getUserRatings(userId: string): Promise<Rating[]> {
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("ratings")
     .select("*")
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
+  // Drives the diary page -- a swallowed error here would render as an
+  // empty diary instead of a failed query.
+  if (error) throw new Error(error.message);
   return ((data as RatingRow[]) ?? []).map(toRating);
 }
 
