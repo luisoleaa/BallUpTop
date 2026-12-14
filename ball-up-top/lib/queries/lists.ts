@@ -1,4 +1,5 @@
 // Server-side reads for `lists`/`list_items`. Mutations live in lib/actions/lists.ts.
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
 export interface MatchList {
@@ -65,17 +66,23 @@ export async function getListsForUser(userId: string): Promise<MatchList[]> {
   return withItemCounts((data as ListRow[]) ?? []);
 }
 
-export async function getList(listId: string): Promise<MatchList | null> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("lists")
-    .select("id,user_id,title,description,is_watchlist,created_at")
-    .eq("id", listId)
-    .maybeSingle();
-  if (!data) return null;
-  const [list] = await withItemCounts([data as ListRow]);
-  return list;
-}
+// cache()'d -- app/lists/[id]/page.tsx calls this once in generateMetadata
+// and once in the page body; without this it would be two Supabase
+// round-trips per request, same pattern as getAnyMatch in
+// lib/queries/matches.ts.
+export const getList = cache(
+  async (listId: string): Promise<MatchList | null> => {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from("lists")
+      .select("id,user_id,title,description,is_watchlist,created_at")
+      .eq("id", listId)
+      .maybeSingle();
+    if (!data) return null;
+    const [list] = await withItemCounts([data as ListRow]);
+    return list;
+  },
+);
 
 export interface ListItem {
   matchId: string;
