@@ -72,7 +72,7 @@ export function etDateKey(d: Date): string {
 // Hour-of-day (0-23) for a moment in US Eastern. Intl's h23 cycle is used
 // explicitly rather than hour12: false, which can format midnight as "24"
 // on some ICU versions.
-function etHour(d: Date): number {
+export function etHour(d: Date): number {
   const parts = new Intl.DateTimeFormat("en-US", {
     hour: "2-digit",
     hourCycle: "h23",
@@ -84,7 +84,7 @@ function etHour(d: Date): number {
 // A game that started "yesterday" can only still be live this far into
 // today (ET) -- covers a West Coast late start plus overtime. Outside this
 // window there's no need to also query yesterday's scoreboard.
-const YESTERDAY_RISK_WINDOW_END_HOUR_ET = 6;
+export const YESTERDAY_RISK_WINDOW_END_HOUR_ET = 6;
 
 // Fetches an ESPN scoreboard for today (ET), and also yesterday when it's
 // still early enough that a game starting yesterday could be live, merging
