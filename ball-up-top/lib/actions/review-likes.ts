@@ -16,12 +16,13 @@ export async function toggleReviewLikeAction(
   const { success } = await checkRateLimit("action", user.id);
   if (!success) return { error: "Too many requests. Try again in a minute." };
 
-  const { data: existing } = await supabase
+  const { data: existing, error: lookupError } = await supabase
     .from("review_likes")
     .select("user_id")
     .eq("user_id", user.id)
     .eq("rating_id", ratingId)
     .maybeSingle();
+  if (lookupError) return { error: lookupError.message };
 
   if (existing) {
     const { error } = await supabase
