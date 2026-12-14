@@ -1,5 +1,6 @@
 // Server-side reads for the real historical game tables (nba_games/nfl_games/
 // mlb_games, unified via the game_search view).
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { etDateKey } from "@/routes/live/live";
 
@@ -256,7 +257,11 @@ const GAME_TABLES: Record<GameSport, string> = {
   mlb: "mlb_games",
 };
 
-export async function getGame(sport: GameSport, id: number) {
+// cache()'d -- app/games/[sport]/[id]/page.tsx calls this once in
+// generateMetadata and once in the page body; without this it would be two
+// Supabase round-trips per request, same pattern as getAnyMatch in
+// lib/queries/matches.ts.
+export const getGame = cache(async (sport: GameSport, id: number) => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from(GAME_TABLES[sport])
@@ -268,4 +273,4 @@ export async function getGame(sport: GameSport, id: number) {
 
   if (error) throw new Error(error.message);
   return data as GameSearchResult | null;
-}
+});
