@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { UNIQUE_VIOLATION_ERRCODE } from "@/lib/supabase/errors";
 
 export async function followAction(
   targetId: string,
@@ -14,7 +15,7 @@ export async function followAction(
   } = await supabase.auth.getUser();
   if (!user)
     redirect(
-      `/login?reason=rate&from=${encodeURIComponent(`/users/${targetId}`)}`,
+      `/login?reason=follow&from=${encodeURIComponent(`/users/${targetId}`)}`,
     );
 
   const { success } = await checkRateLimit("action", user.id);
@@ -25,7 +26,16 @@ export async function followAction(
   const { error } = await supabase
     .from("follows")
     .insert({ follower_id: user.id, followee_id: targetId });
-  if (error) return { error: "Couldn't follow this user." };
+  if (error) {
+    // A double-tap (or a dropped-then-retried request) can race two calls
+    // past the UI's own disable -- the composite PK (follower_id,
+    // followee_id) rejects the second insert with a unique violation.
+    // Treat that as success (idempotent), same pattern as
+    // toggleReviewLikeAction in lib/actions/review-likes.ts.
+    if (error.code !== UNIQUE_VIOLATION_ERRCODE) {
+      return { error: "Couldn't follow this user." };
+    }
+  }
 
   revalidatePath(`/users/${targetId}`);
   revalidatePath(`/users/${user.id}`);
@@ -41,7 +51,7 @@ export async function unfollowAction(
   } = await supabase.auth.getUser();
   if (!user)
     redirect(
-      `/login?reason=rate&from=${encodeURIComponent(`/users/${targetId}`)}`,
+      `/login?reason=follow&from=${encodeURIComponent(`/users/${targetId}`)}`,
     );
 
   const { success } = await checkRateLimit("action", user.id);
