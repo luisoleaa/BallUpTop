@@ -14,14 +14,17 @@ type RequireUserResult =
   | { error: string }
   | { supabase: Awaited<ReturnType<typeof createClient>>; user: User };
 
-async function requireUser(matchId?: string): Promise<RequireUserResult> {
+async function requireUser(
+  matchId?: string,
+  reason: "lists" | "watchlist" = "lists",
+): Promise<RequireUserResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
     const from = matchId ? `/matches/${matchId}` : "/lists";
-    redirect(`/login?reason=lists&from=${encodeURIComponent(from)}`);
+    redirect(`/login?reason=${reason}&from=${encodeURIComponent(from)}`);
   }
 
   const { success } = await checkRateLimit("action", user.id);
@@ -182,7 +185,7 @@ export async function removeFromListAction(
 export async function addToWatchlistAction(
   matchId: string,
 ): Promise<ActionResult> {
-  const result = await requireUser(matchId);
+  const result = await requireUser(matchId, "watchlist");
   if ("error" in result) return result;
   const { supabase, user } = result;
 
