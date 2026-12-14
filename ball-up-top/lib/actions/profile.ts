@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -34,6 +35,12 @@ export async function updateDisplayNameAction(
     .from("profiles")
     .upsert({ id: user.id, display_name: displayName });
   if (error) return { error: error.message };
+
+  // The caller's own router.refresh() only re-renders the current route --
+  // other already-cached routes showing this name (the public profile page,
+  // review author names) wouldn't otherwise pick up the change until the
+  // Router Cache naturally expires.
+  revalidatePath(`/users/${user.id}`);
 
   return { saved: true };
 }
