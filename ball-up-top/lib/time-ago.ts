@@ -1,6 +1,12 @@
 // Short relative-time label matching the app's terse mock-review style ("19d", "4h").
 export function timeAgo(iso: string): string {
-  const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  const parsed = new Date(iso).getTime();
+  // An unparseable iso would otherwise make every comparison below false
+  // (NaN comparisons are always false, and Math.max(0, NaN) is still NaN,
+  // not 0), falling through every branch to the final `${Math.floor(NaN /
+  // 12)}y` -- rendering the literal string "NaNy" instead of failing loudly.
+  if (Number.isNaN(parsed)) return "";
+  const seconds = Math.max(0, (Date.now() - parsed) / 1000);
   if (seconds < 60) return "now";
   const minutes = seconds / 60;
   if (minutes < 60) return `${Math.floor(minutes)}m`;
