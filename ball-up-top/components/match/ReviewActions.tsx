@@ -45,22 +45,33 @@ export function ReviewActions({
     setLiked(!prevLiked);
     setCount(prevLiked ? prevCount - 1 : prevCount + 1);
 
-    const result = await toggleReviewLikeAction(ratingId);
-    if ("error" in result) {
+    try {
+      const result = await toggleReviewLikeAction(ratingId);
+      if ("error" in result) {
+        setLiked(prevLiked);
+        setCount(prevCount);
+        showToast(result.error);
+      } else {
+        // Reconcile with the server's authoritative result rather than
+        // trusting our own optimistic guess -- toggleReviewLikeAction infers
+        // direction from DB state, so it can resolve to the opposite of what
+        // this click intended if a stale request raced it.
+        setLiked(result.liked);
+        setCount(
+          prevCount + (result.liked === prevLiked ? 0 : result.liked ? 1 : -1),
+        );
+      }
+    } catch {
+      // A thrown rejection (network failure, uncaught server exception) --
+      // without this catch, setLiking(false) below never runs and the
+      // button is stuck disabled forever with the optimistic state unrolled
+      // back.
       setLiked(prevLiked);
       setCount(prevCount);
-      showToast(result.error);
-    } else {
-      // Reconcile with the server's authoritative result rather than
-      // trusting our own optimistic guess -- toggleReviewLikeAction infers
-      // direction from DB state, so it can resolve to the opposite of what
-      // this click intended if a stale request raced it.
-      setLiked(result.liked);
-      setCount(
-        prevCount + (result.liked === prevLiked ? 0 : result.liked ? 1 : -1),
-      );
+      showToast("Couldn't update your like. Try again.");
+    } finally {
+      setLiking(false);
     }
-    setLiking(false);
   };
 
   const handleReport = async () => {
