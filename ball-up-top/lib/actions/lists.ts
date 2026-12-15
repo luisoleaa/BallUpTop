@@ -94,6 +94,8 @@ export async function updateListAction(
 
   const owned = await getOwnedList(supabase, listId, user.id);
   if ("error" in owned) return owned;
+  if (owned.list.is_watchlist)
+    return { error: "Your watchlist can't be renamed." };
 
   const { error } = await supabase
     .from("lists")
