@@ -70,8 +70,12 @@ function toFighter(
     .pop()!
     .slice(0, 3)
     .toUpperCase();
+  // anyWinner is false for both a draw and a no-contest (ESPN sets no
+  // competitor's `winner` in either case) -- without this branch both
+  // scored null, identical to a fight that hasn't started, even though the
+  // fight is actually final.
   const score =
-    state === "Final" ? (c.winner ? "W" : anyWinner ? "L" : null) : null;
+    state === "Final" ? (c.winner ? "W" : anyWinner ? "L" : "D") : null;
   const record = c.records?.find((r) => r.type === "total")?.summary;
   return { id: Number(c.id), name, abbr, score, record };
 }
