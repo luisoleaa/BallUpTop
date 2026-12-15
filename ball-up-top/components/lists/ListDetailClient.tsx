@@ -2,7 +2,7 @@
 
 // A single list's detail page: title/description, item rows, owner-only
 // edit/delete/remove-item controls (also enforced for real by RLS).
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { deleteListAction, removeFromListAction } from "@/lib/actions/lists";
@@ -32,9 +32,19 @@ export function ListDetailClient({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   // Entering/leaving confirm mode unmounts the clicked button and mounts a
   // different one in its place -- without this, Cancel would drop focus to
-  // <body> for keyboard/screen-reader users (same bug class fixed for the
-  // diary's delete-confirm row in components/profile/RatingList.tsx).
+  // <body> for keyboard/screen-reader users. The focus restore has to run
+  // from an effect, not directly in Cancel's onClick: setConfirmingDelete
+  // is batched, so at the point a synchronous handler would call .focus(),
+  // the "Delete list" button hasn't remounted yet and the ref is still null
+  // from when it was unmounted on entering confirm mode.
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
+  const wasConfirmingDelete = useRef(false);
+  useEffect(() => {
+    if (wasConfirmingDelete.current && !confirmingDelete) {
+      deleteButtonRef.current?.focus();
+    }
+    wasConfirmingDelete.current = confirmingDelete;
+  }, [confirmingDelete]);
 
   const handleRemove = async (matchId: string) => {
     const result = await removeFromListAction(list.id, matchId);
@@ -149,10 +159,7 @@ export function ListDetailClient({
                   variant="secondary"
                   size="sm"
                   disabled={deleting}
-                  onClick={() => {
-                    setConfirmingDelete(false);
-                    deleteButtonRef.current?.focus();
-                  }}
+                  onClick={() => setConfirmingDelete(false)}
                 >
                   Cancel
                 </Button>
