@@ -63,6 +63,7 @@ function toFighter(
   c: EspnUfcCompetitor,
   state: string,
   anyWinner: boolean,
+  shortDetail: string,
 ): liveTeam {
   const name = c.athlete.shortName ?? c.athlete.displayName;
   const abbr = c.athlete.displayName
@@ -73,9 +74,20 @@ function toFighter(
   // anyWinner is false for both a draw and a no-contest (ESPN sets no
   // competitor's `winner` in either case) -- without this branch both
   // scored null, identical to a fight that hasn't started, even though the
-  // fight is actually final.
+  // fight is actually final. Distinguishing the two matters in MMA (a no
+  // contest is typically an overturned result, not a fought-to-a-draw
+  // outcome), so check the status text ESPN already sends rather than
+  // collapsing both into "D".
   const score =
-    state === "Final" ? (c.winner ? "W" : anyWinner ? "L" : "D") : null;
+    state === "Final"
+      ? c.winner
+        ? "W"
+        : anyWinner
+          ? "L"
+          : /no contest/i.test(shortDetail)
+            ? "NC"
+            : "D"
+      : null;
   const record = c.records?.find((r) => r.type === "total")?.summary;
   return { id: Number(c.id), name, abbr, score, record };
 }
@@ -112,8 +124,8 @@ export function mapFight(
     clock: state === "Live" ? round : null,
     note: state === "Final" ? (round ?? undefined) : undefined,
     league: eventName,
-    away: toFighter(a, state, anyWinner),
-    home: toFighter(b, state, anyWinner),
+    away: toFighter(a, state, anyWinner, competition.status.type.shortDetail),
+    home: toFighter(b, state, anyWinner, competition.status.type.shortDetail),
   };
 }
 

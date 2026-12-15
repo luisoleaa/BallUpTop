@@ -44,7 +44,7 @@ export interface liveTeam {
   id: number;
   name: string;
   abbr: string;
-  score: number | string | null; // string for UFC results ("W"/"L")
+  score: number | string | null; // string for UFC results ("W"/"L"/"D"/"NC")
   logoUrl?: string; // explicit crest URL from the provider (soccer)
   record?: string; // current win-loss(-draw) record (UFC)
 }
