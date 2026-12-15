@@ -227,6 +227,7 @@ export function MatchDetailClient({
       // mid-request -- that must propagate past this catch, not be
       // swallowed as a generic failure toast.
       unstable_rethrow(err);
+      console.error(err);
       showToast("Couldn't add this to your watchlist. Try again.");
     } finally {
       setWatchlisting(false);
