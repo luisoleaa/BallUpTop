@@ -174,6 +174,34 @@ scores, search_count, postseason, home/visitor team abbreviations).
   direct UPDATE — no UPDATE policy on the games tables on purpose), fired from
   `GameViewTracker`'s client-mount effect, never from the page's own server render
   (Next prefetches viewport-visible `<Link>`s, which would otherwise inflate counts).
+- **Rate limiting + caching (Upstash Redis)**: `lib/redis.ts` holds a single
+  lazily-built `Redis.fromEnv()` client (`UPSTASH_REDIS_REST_URL`/`_TOKEN` in
+  `.env.example`) — built lazily, not at module load, because an eager
+  `fromEnv()` used to throw and take down every `"use server"` entrypoint
+  that transitively imports it whenever those env vars were unset; missing/
+  invalid credentials now just disable rate limiting (`getRedis()` returns
+  `null`) and the caching layer below falls through to an uncached fetch,
+  rather than crashing. `lib/rate-limit.ts`'s `checkRateLimit(bucket,
+  identifier)` wraps `@upstash/ratelimit`'s sliding-window limiter across
+  three buckets: `auth` (5/60s, IP-keyed — sign-in/sign-up in
+  `lib/actions/auth.ts`, before a user id exists), `action` (20/60s,
+  user-id-keyed — every mutating Server Action once signed in: ratings,
+  follows, lists, profile edits, reports, review likes, live chat/rating
+  pulses), and `live-api` (30/60s, IP-keyed — `/api/live`,
+  `/api/games/search`, and the per-match live/live-activity poll routes).
+  Fails open on any Redis error (logs, then allows the request) for the
+  same reason the client itself is lazy — a rate limiter going down should
+  degrade to unthrottled, not take the app down. `getClientIp()` only trusts
+  `x-forwarded-for`/`x-real-ip` when `process.env.VERCEL === "1"`, since
+  those headers are otherwise client-spoofable (tracked as a portability
+  caveat in issue #35 if the hosting target ever changes away from Vercel).
+  Separately, `routes/live/all_live.ts` uses the same Redis client as an
+  8-second cache-aside in front of the six-provider live-games fan-out (both
+  the combined feed and per-id lookups), so many simultaneous viewers
+  collapse into one upstream fetch; "upcoming"/"Preview" games are
+  deliberately never cached, mirroring `lib/match-status-cache.ts`'s own
+  choice not to cache that status, so a match going live is picked up on
+  the next poll instead of waiting out a stale cache entry.
 
 **`lib/app-store.tsx`** ties the client side together: signed-in `user` (from a
 server-side `getUser()` in `app/layout.tsx`, kept in sync with client auth events),
