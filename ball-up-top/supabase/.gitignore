@@ -2,6 +2,10 @@
 .branches
 .temp
 
+# Manual pre-migration backups (see migrations/README.md's "Staging &
+# rollback" section) -- can contain real user data, never commit these.
+backups
+
 # dotenvx
 .env.keys
 .env.local
