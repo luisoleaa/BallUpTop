@@ -15,6 +15,7 @@
 | Path | What it is / how it works |
 |------|---------------------------|
 | `ball-up-top/` | **The real project.** Next.js 16 + React 19 + TypeScript + Supabase. "A Letterboxd for sports." Everything interesting is here. |
+| `.github/workflows/ci.yml` | CI, added for issue #37. Lives here (repo root), not inside `ball-up-top/` — GitHub Actions only scans `.github/workflows/` at the true repo root. `defaults.run.working-directory: ball-up-top` on every job so `npm`/`supabase` commands actually run against the real app. Two jobs: `test` (lint, typecheck, vitest) and `migrations` (replays `ball-up-top/supabase/migrations/` against a fresh local Postgres via the Supabase CLI). |
 | `sports-letter/` | Abandoned Create-React-App prototype (the original name). Untouched CRA boilerplate + a stale `build/`. Superseded by `ball-up-top`. |
 | `sports-letter/my-app/` | A *second*, even emptier CRA scaffold nested inside the first. Pure `create-react-app` output, never edited. |
 | `.claude/`, `.agents/`, `.codex/`, `.impeccable/` | Config + skill bundles for AI coding agents (the "Impeccable" design-polish skill, hook scripts). Not application code; safe to ignore when reasoning about the app. |
@@ -30,8 +31,10 @@
 |------|--------------------|
 | `package.json` | Deps + scripts. `dev`/`build`/`start` = Next.js; `lint` = eslint; `test` = `vitest run`. Runtime deps: `next`, `react`, `@supabase/ssr` + `@supabase/supabase-js` (auth/db), `@upstash/redis` + `@upstash/ratelimit` (rate limiting/caching), `@balldontlie/sdk` + `dotenv` (used **only** by `scripts/`). |
 | `package-lock.json` | npm lockfile. |
-| `next.config.ts` | Sets baseline security response headers (`X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`) for every route, and forces `sw.js` to be served uncached as JS. **Deliberately no CSP** — the app styles with inline `style={{}}` everywhere, so a strict CSP would need `style-src 'unsafe-inline'` and is too risky to tune blind. |
+| `next.config.ts` | Sets baseline security response headers (`X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`) for every route, and forces `sw.js` to be served uncached as JS. **Deliberately no CSP** — the app styles with inline `style={{}}` everywhere, so a strict CSP would need `style-src 'unsafe-inline'` and is too risky to tune blind. Export is wrapped in `withSentryConfig` (from the `@sentry/nextjs/config` subpath) for source-map upload — a no-op without `SENTRY_AUTH_TOKEN`. |
 | `proxy.ts` | Next 16's renamed `middleware.ts`. Runs on (almost) every request and calls `updateSession()` to refresh the Supabase auth cookie. The `matcher` skips static assets, icons, and `sw.js`. |
+| `instrumentation.ts` | Next 16's stable server/edge instrumentation hook. `register()` calls `Sentry.init()` (no-op if `NEXT_PUBLIC_SENTRY_DSN` is unset); `onRequestError` is `Sentry.captureRequestError`, so uncaught Server Component/Route Handler/Server Action errors reach Sentry automatically. |
+| `instrumentation-client.ts` | Browser-side counterpart — `Sentry.init()` for the client, same fail-open DSN check. |
 | `tsconfig.json` | Standard Next TS config. Path alias `@/*` → project root. |
 | `eslint.config.mjs` | Flat ESLint config extending `eslint-config-next` (core-web-vitals + TS). Ignores `.next`, `build`, etc. |
 | `postcss.config.mjs` | Loads `@tailwindcss/postcss` — Tailwind v4's PostCSS plugin. |
@@ -83,8 +86,9 @@ Every data-fetching route follows the same shape: a thin **server** `page.tsx`
 |------|--------------------|
 | `layout.tsx` | Root layout. Loads the two Google fonts via `next/font/google` (⚠ don't add `axes` alongside fixed `weight` — silent blank-page bug). Sets all site metadata (title template, OpenGraph, Twitter, Apple-web-app tags), theme color. Server-fetches the current user with `getUser()` and passes it to `AppProvider` so there's no signed-out flash. Renders `RegisterSW`, `Nav`, `Toast`, the page, `Footer`. |
 | `globals.css` | The only real stylesheet. `@import "tailwindcss"` + all CSS custom properties (colors, spacing scale, radii). Global reset. Defines `.rm-slider` (rating slider), `.rm-pulse`/`.rm-toast` keyframes, `.bw-card` hover lift, `.bw-field`/`.bw-search` focus rings, the per-variant `.bw-btn--*` hover treatments (primary = accent glow + dashed arc, secondary = fill-from-bottom, ghost = growing underline), the 900px `.bw-detail-grid` collapse, and `prefers-reduced-motion` overrides. |
-| `page.tsx` | **Home.** Server component. Filters mock `MATCHES` into Popular-this-week / Upcoming / Fight-cards sections plus a real multi-sport "Live now" feed (`routes/live/all_live.ts`); `getTopRealReviews()` (real reviews) with mock `SeedReview`s filling in after for "Popular reviews"; `await getOnThisDay(6)` for "On this day in sports history" (real archive). Uses the shared `Section` layout helper for each heading + optional right-side action. |
-| `error.tsx` | Client error boundary. Branded "Something went wrong" with "Try again" (`reset()`) / "Back to home". |
+| `page.tsx` | **Home.** Server component. Filters mock `MATCHES` into Live / Popular-this-week / Upcoming / Fight-cards sections; `getTopReviews(4)` for "Popular reviews"; `await getOnThisDay(6)` for "On this day in sports history" (real archive). Local `Section` helper for the heading + optional right-side action. |
+| `error.tsx` | Client error boundary. Branded "Something went wrong" with "Try again" (`retry()`) / "Back to home". Reports to Sentry via `Sentry.captureException(error)`. |
+| `global-error.tsx` | Root-layout crash boundary — catches what `error.tsx` can't, since errors there bubble past it. Must render its own `<html>`/`<body>` (no access to `globals.css`/layout), so its palette is a hand-copied subset of the dark theme's CSS variables. Also reports to Sentry. |
 | `not-found.tsx` | Branded 404 using the MJ ASCII art in an `EmptyState`. |
 | `manifest.ts` | PWA web manifest (name, `display: "standalone"`, colors, icon entries including `/icon`, `/icon-192`, `/apple-icon`, `/maskable-icon`). |
 | `robots.ts` | `robots.txt` generator — allows all except `/settings` and `/api/`, points at the sitemap. Uses `NEXT_PUBLIC_SITE_URL`. |
@@ -230,28 +234,9 @@ the rest = one folder per route area.
 | Path | What it does / how |
 |------|--------------------|
 | `MatchCard.tsx` | The standard match tile: sport chip + status pill, both sides (crest / name / score, score hidden when `hideScores`), community rating or "Not yet rated", and either "You rated X" or the log count. |
-| `MatchDetailClient.tsx` | The big one — client half of the match page. Scoreboard (with the spoiler mask, and live-polling for real matches). Merges real fan reviews above the mock `SeedReview`s. Right column: community-rating card, the user's existing rating or a "Rate this match" CTA, `RateModal`, and (for upcoming real matches) the watchlist CTA via `AddToListModal`. For live matches, renders `LiveActivityPanel`. |
-| `RateModal.tsx` | Centered modal dialog (web adaptation of the mockup's mobile bottom sheet). `RatingSlider` + "watched live" checkbox + tag pills + optional review textarea. Pre-fills from `existing` when editing. |
-| `ReviewActions.tsx` | Like + Report buttons under a **real** fan review. Optimistic like toggle with rollback on error; report is one-shot. Guests are bounced to `/login?reason=rate`. |
-| `LiveActivityPanel.tsx` | Live chat feed + `PulseTapRow` + `LiveRatingChart`, client-polled every 5s via `/api/matches/[id]/live-activity` while a match is live; stops polling once final. |
-| `LiveRatingChart.tsx` | Hand-rolled inline `<svg>` polyline from `pulseBuckets.ts`'s bucketing, colored via `ratingColor()` — a real, permanent record distinct from the synthetic "Community rating" histogram. |
-| `PulseTapRow.tsx` | Fast 1–10 tap row for repeated in-the-moment rating "pulses"; client-side cooldown matching `live-activity-constants.ts`. |
-| `pulseBuckets.ts` | Pure bucketing logic (24 fixed buckets across the pulses' observed timespan, forward-filled between data points) — has unit tests (`pulseBuckets.test.ts`). |
-
-### `components/profile/`, `activity/`, `lists/`, `live/`
-
-| Path | What it does / how |
-|------|--------------------|
-| `profile/ProfileClient.tsx` | `/users/[id]` UI: display name, member-since date, aggregate stats, public `RatingList`, `FollowButton`. |
-| `profile/FollowButton.tsx` | Follow/unfollow toggle, calls `followAction`/`unfollowAction`. |
-| `profile/FollowListClient.tsx` | Renders a followers/following list page. |
-| `profile/RatingList.tsx` | Shared rating-list rendering, used by `/diary`, `/activity`, and public profiles. |
-| `activity/ActivityClient.tsx` | `/activity` UI: recent ratings from everyone the signed-in user follows. |
-| `lists/ListsClient.tsx` | `/lists` UI: the signed-in user's lists (watchlist pinned first), opens `CreateListModal`. |
-| `lists/ListDetailClient.tsx` | `/lists/[id]` UI: one list's matches, remove-from-list. |
-| `lists/CreateListModal.tsx` | Modal to create a new list (title + optional description). |
-| `lists/AddToListModal.tsx` | Modal opened from a match page: toggle the match in/out of any of the viewer's lists, or create a new one inline (nests `CreateListModal`). |
-| `live/liveGamesClient.tsx` | `"use client"`. Polls `/api/live` every 30s for the home page's "Live now" section; visibility-aware, keeps stale data on a failed fetch. |
+| `MatchDetailClient.tsx` | The big one — client half of the match page. Scoreboard (with the spoiler mask: for finished matches when `hideScores`, hides the score **and** the winner-dimming hint behind a "Reveal score" button). Merges real fan reviews (`realReviews`) above the mock `SeedReview`s into one `DisplayReview[]` list; real ones get `ReviewActions`. Right column: community-rating card with the **synthetic** distribution bars, and either the user's existing rating (with Edit) or a "Rate this match" CTA. Opens `RateModal`; on save calls `saveRatingAction`, toasts "Logged to your diary", refreshes. |
+| `RateModal.tsx` | Centered modal dialog (web adaptation of the mockup's mobile bottom sheet). `RatingSlider` + "watched live" checkbox + tag pills + optional review textarea. Pre-fills from `existing` when editing. Enter/exit transition via a `show` flag. `role="dialog"`/focus trap/Escape-to-close via `lib/use-modal-a11y.ts` (shared with `CreateListModal`/`AddToListModal`). |
+| `ReviewActions.tsx` | Like + Report buttons under a **real** fan review (needs a `ratingId`; not shown on mock seed reviews). Optimistic like toggle with rollback on error; report is one-shot ("Reported"). Guests are bounced to `/login?reason=rate`. |
 
 ### `components/browse/`, `diary/`, `event/`, `games/`, `search/`, `auth/`, `settings/`
 
@@ -287,7 +272,7 @@ the rest = one folder per route area.
 | `TagPill.tsx` | `"use client"`. Generic rounded pill button (match tags, sport filters, sort toggles). `active` = filled accent; `small` variant. |
 | `BackLink.tsx` | "‹ Back" link atop detail pages (`href` defaults to `/`). |
 | `EmptyState.tsx` | Centered ASCII-art illustration (`invert` + `mixBlendMode: screen` + per-image `opacity`) over a title/subtitle. Plain `<img>` (one source file hangs in the Next image optimizer). Used by the 404 and the three empty states. |
-| `Toast.tsx` | `"use client"`. Fixed bottom-center toast bound to `useApp().toast`, check icon + message, `.rm-toast` slide-in. |
+| `Toast.tsx` | `"use client"`. Fixed bottom-center toast bound to `useApp().toast`, check icon + message, `.rm-toast` slide-in. The outer wrapper stays mounted with `role="status"`/`aria-live="polite"` so screen readers announce each new message (unmounting the whole region per-toast isn't reliably announced). |
 | `Skeleton.tsx` | Pulsing placeholder block (reuses `.rm-pulse`). Building block for every `loading.tsx`. |
 
 ---
@@ -339,7 +324,6 @@ Server-only. Use `SUPABASE_SERVICE_ROLE_KEY` + `BALL_DONT_LIE_API_KEY` from
 | `sw.js` | The service worker. Network-first, cache-fallback for GET requests; caches `/` as the offline shell; cleans old caches on activate. Registered by `RegisterSW.tsx`. |
 | `Lebron-Lob-ASCII.png`, `MJ-3peet-ASCII.png`, `Wilt-100-ASCII.png` | ASCII-art portraits used in `EmptyState` (no-reviews, 404/no-results, empty-diary respectively). |
 | `favicon.ico` | Legacy tab icon (the dynamic `app/icon.tsx` is the real one). |
-| `file.svg`, `globe.svg`, `next.svg`, `vercel.svg`, `window.svg` | Leftover `create-next-app` sample icons. Unused (tracked for removal in #44). |
 
 ---
 
