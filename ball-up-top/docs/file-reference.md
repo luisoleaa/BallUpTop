@@ -38,7 +38,8 @@
 | `tsconfig.json` | Standard Next TS config. Path alias `@/*` → project root. |
 | `eslint.config.mjs` | Flat ESLint config extending `eslint-config-next` (core-web-vitals + TS). Ignores `.next`, `build`, etc. |
 | `postcss.config.mjs` | Loads `@tailwindcss/postcss` — Tailwind v4's PostCSS plugin. |
-| `vitest.config.ts` | Vitest setup: Node environment, `@` alias mirrored so tests can import app modules. Only pure-logic files have tests. |
+| `vitest.config.ts` | Vitest setup: `jsdom` environment (component tests + pure logic both), `@` alias mirrored so tests can import app modules, `vitest.setup.ts` as `setupFiles`. |
+| `vitest.setup.ts` | jest-dom matchers, React Testing Library `cleanup()` after each test, `window.scrollTo`/`scrollIntoView` no-ops (jsdom doesn't implement either). |
 | `next-env.d.ts` | Auto-generated Next type shim. Never edit. |
 | `tsconfig.tsbuildinfo` | Incremental-build cache. Generated. |
 | `.gitignore` | Ignores `node_modules`, `.next`, `build`, `.env*.local`, `*.tsbuildinfo`, `.claude/settings.local.json`, and `scripts/.backfill-*.json` checkpoints. |
@@ -279,8 +280,14 @@ the rest = one folder per route area.
 
 ## 6. `ball-up-top/**/*.test.ts` — unit tests (Vitest)
 
-Only **pure** logic is tested (no component/integration tests — no
-testing-library installed). Run with `npm test`.
+Run with `npm test`. As of 12/12/2026 this also includes real
+component/integration tests, not just pure logic — `@testing-library/react`
++ `jest-dom` + `user-event`, a `jsdom` Vitest environment, and
+`vitest.setup.ts` (jest-dom matchers, RTL `cleanup()` after each test, and a
+`window.scrollTo`/`scrollIntoView` no-op since jsdom doesn't implement
+either and every modal's `useBodyScrollLock` calls `scrollTo` on unmount).
+This list isn't exhaustive — see each area's actual `*.test.ts`/`*.test.tsx`
+files for the full current set.
 
 | Path | Covers |
 |------|--------|
