@@ -90,22 +90,17 @@ when asked to extend the app, not a to-do list to work through unprompted.
   functional. This replaces the previously-fake "Set a reminder" button on
   upcoming matches, which now really adds the match to the signed-in user's
   watchlist.
-- **Tennis (ATP + WTA) added to "Live now" (12/12/2026)**: ESPN's keyless
-  site API, the same family already covering MLB/NBA/NFL/soccer/UFC/NHL,
-  also serves tennis (`sports/tennis/atp` and `sports/tennis/wta`) and F1
-  (`sports/racing/f1`) — this contradicted the previous note below that no
-  free source was known for tennis/F1/cricket. `routes/live/tennis_live.ts`
-  flattens each tournament's singles matches into a `liveGame`, same
-  event-bundling pattern UFC uses. F1 was investigated and NOT wired in: an
-  ESPN F1 "competition" (practice/qualifying/race session) has up to ~20
-  ranked driver-competitors, fundamentally incompatible with the two-sided
-  `Match`/`Side` model every other sport (including the F1 mock data) relies
-  on — wiring it in would mean either a real model change or forcing a
-  multi-driver race into a fake two-sided shape, neither attempted here.
-  Cricket's bare `sports/cricket/scoreboard` 404s; a working endpoint likely
-  needs per-series league codes or the personalized-header indirection
-  mentioned in community write-ups, not yet confirmed against a live
-  response.
+- **CI, error monitoring, backup/rollback story** (#37, #39, #40) —
+  `../../.github/workflows/ci.yml` (lives at the repo root, one level above
+  this `ball-up-top/` app) now runs lint/typecheck/test on every push/PR and
+  replays `supabase/migrations/` against a fresh local Postgres (the #38
+  check, now automated). `@sentry/nextjs` is wired via Next 16's
+  `instrumentation.ts`/`instrumentation-client.ts`, fail-open with no DSN set
+  (see `docs/context/architecture.md`'s "Error monitoring" section). The free
+  Supabase tier has no automatic backups, so `supabase/migrations/README.md`'s
+  new "Staging & rollback" section documents the manual
+  `supabase db dump --remote` snapshot step and a rollback-comment convention
+  for future destructive migrations.
 
 ## Open: unify the mock and real game systems
 
@@ -140,3 +135,7 @@ accounts.
 - A full CSP — skipped for now, see architecture.md's PWA/hardening section.
 - Real test coverage beyond the current unit tests on pure helpers — no
   component/integration tests yet (no testing-library installed).
+- Create the actual Sentry.io project and set `NEXT_PUBLIC_SENTRY_DSN` (+
+  `SENTRY_AUTH_TOKEN` for source maps) in `.env.local` and on Vercel — the
+  wiring from #39 is live but fails open/reports nothing until a real DSN
+  exists.

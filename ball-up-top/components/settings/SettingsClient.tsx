@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, unstable_rethrow } from "next/navigation";
 import { useApp } from "@/lib/app-store";
 import {
   deleteAccountAction,
@@ -44,6 +44,12 @@ export function SettingsClient({
     try {
       await deleteAccountAction();
     } catch (err) {
+      // deleteAccountAction redirects to "/" on success (and to /login if
+      // the session had already expired) -- both are Next-internal
+      // redirect errors that must propagate past this catch instead of
+      // being shown as a failure toast, which previously happened on
+      // every successful account deletion.
+      unstable_rethrow(err);
       setDeleting(false);
       showToast(
         err instanceof Error ? err.message : "Couldn't delete account.",

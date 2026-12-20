@@ -117,3 +117,44 @@ an empty database -- the same check used to close #38.
 | `20261007000004_add_live_rating_pulses_user_index.sql` | Adds a `(match_id, user_id, created_at)` index on `live_rating_pulses` to support the cooldown trigger's/pre-check's own-last-pulse lookup, which the existing `(match_id, created_at)` index doesn't cover. |
 | `20261007000005_revoke_pulse_cooldown_trigger_rpc_access.sql` | Revokes `EXECUTE` on `enforce_live_rating_pulse_cooldown()` from `public`/`anon`/`authenticated` — being `SECURITY DEFINER` made the trigger function independently callable via PostgREST's `/rpc/` endpoint by default (flagged by the security advisor); it's only ever meant to fire as a trigger. |
 | `20261007000006_add_chat_cooldown_trigger.sql` | Mirrors `20261007000003`-`20261007000005` for `live_chat_messages`: a `(match_id, user_id, created_at)` index, an `enforce_live_chat_message_cooldown()` advisory-lock trigger enforcing a 1-message-per-4s-per-user cooldown, and the same RPC-access revoke. Chat previously had no rate limiting at any layer. |
+
+## Staging & rollback
+
+Closing out #40 (no backup/rollback story, no staging environment):
+
+**Staging / dry run.** The local Docker stack above (`npx supabase start` +
+`db reset`) *is* this project's staging environment -- it's a full, disposable
+replay of every migration in this folder against an empty Postgres. Run it
+before applying any new migration to the live project by hand. As of the CI
+workflow added for #37 (`../../.github/workflows/ci.yml`'s `migrations` job --
+it lives at the repo root, one level above this `ball-up-top/` app, since
+that's where GitHub Actions actually looks for `.github/workflows/`), this
+replay also runs automatically on every push/PR, so a migration that doesn't
+replay cleanly from zero gets caught before it's ever applied live, not after.
+
+**Backup.** The Supabase org this project lives in is on the free tier, which
+has **no** point-in-time recovery or automatic backups (confirmed directly
+via the Supabase management API, not assumed). So before applying a migration
+to the live project, take a manual snapshot (from `ball-up-top/`, same as
+every other command on this page):
+
+```
+npx supabase link --project-ref <your-project-ref>   # once per machine, see Project Settings -> General
+npx supabase db dump --remote -f supabase/backups/pre-<migration-name>.sql
+```
+
+(`--remote` with no value targets whichever project `link` pointed it at.)
+Use the `supabase/backups/` path exactly as shown -- `supabase/.gitignore`
+only ignores `backups` relative to itself, not a `backups/` dropped at the
+app root. These dumps can contain real user data (ratings, reviews, profile
+rows) and must never be committed.
+
+**Rollback.** Supabase has no automatic `down`-migration runner, and every
+migration shipped so far is additive/guarded (`if not exists`, `or replace`,
+`drop ... if exists`), so nothing existing needs a rollback script. Going
+forward, though: any *new* migration that drops a column/table or otherwise
+destroys data must include a comment block at the top of the file with the
+exact SQL to undo it by hand -- given how small this project's migrations
+are, a dedicated `_rollback.sql` file per migration would be more ceremony
+than it's worth, but leaving the next person (or future you) to reverse-
+engineer a destructive change from memory is worse.

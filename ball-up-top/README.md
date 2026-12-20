@@ -1,63 +1,81 @@
 # Ball Up Top
 
-A Letterboxd-style app for sports: browse live and upcoming games across the NBA, NFL,
-UFC, boxing, and soccer, then rate and review the ones you've watched. Built as a
-Next.js PWA — it's a normal website, but installable to a phone home screen for an
-app-like experience on iOS and Android.
+A Letterboxd-style app for sports: browse live and upcoming games across soccer, NBA,
+NFL, tennis, MLB, F1, UFC, NHL, and cricket, then rate and review the ones you've
+watched. Built as a Next.js PWA — it's a normal website, but installable to a phone
+home screen for an app-like experience on iOS and Android.
 
 ## Stack
 
-- Next.js (App Router) + React + TypeScript
-- Tailwind CSS v4
+- Next.js 16 (App Router) + React 19 + TypeScript
+- Tailwind CSS v4 (used minimally — most styling is inline `style={{}}`)
 - Supabase (Postgres + Auth, RLS-protected) — real backend, not mocked. Two data
   systems currently coexist on purpose:
-  - Real historical NBA/NFL/MLB games (`nba_games`/`nfl_games`/`mlb_games`, backfilled
-    from balldontlie.io — see `scripts/`), searchable at `/search` via
-    `app/api/games/search/route.ts` + `lib/queries/games.ts`.
-  - The original 9-sport `Match`/`Event` mock data (`lib/data.ts`) still powers the
-    home feed, `/browse`, `/matches/[id]`, and `/events/[id]` — not yet swapped for a
-    real provider (soccer/tennis/F1/UFC/NHL/cricket have no real data source anyway;
-    see `docs/context/roadmap.md`).
-  - Auth, ratings/reviews, and profiles are real (Supabase Auth, a `ratings` table, a
-    `profiles` table, all RLS-protected), not `localStorage` — the one exception is
-    `hideScores` (spoiler-free mode), a pure per-device UI preference that's
-    genuinely fine to keep local.
+  - The original 9-sport `Match`/`Event` mock data (`lib/data.ts`) still powers
+    `/browse`, `/matches/[id]`, `/events/[id]`, and the home feed's "Popular this
+    week"/"Upcoming" sections.
+  - The home feed's "Live now" section and `/matches/<sport>-*` are real data across
+    **MLB, NBA, NFL, soccer (top 5 European leagues + Champions League), UFC, and
+    NHL** (`routes/live/`), polled client-side. Tennis, F1, and cricket have no known
+    free/keyless live-data source yet and stay mock-only.
+  - A separate, fully real NBA/NFL/MLB historical game archive
+    (`nba_games`/`nfl_games`/`mlb_games`, backfilled from balldontlie.io — see
+    `scripts/`), searchable at `/search`.
+  - Auth, ratings/reviews, profiles, follows, lists/watchlist, and live chat/rating
+    pulses are all real (Supabase Auth + RLS-protected tables), not `localStorage` —
+    the one exception is `hideScores` (spoiler-free mode), a pure per-device UI
+    preference that's genuinely fine to keep local.
+- Upstash Redis (`lib/redis.ts`/`lib/rate-limit.ts`) — rate-limits auth and every
+  mutating Server Action, and caches the live-games provider fan-out for a few
+  seconds. Fails open (never blocks the app) if unconfigured or down.
 
 ## Getting started
 
 ```bash
 cp .env.example .env.local   # fill in your Supabase project's URL/anon key
 npm run dev
+npm run lint
 npm test                     # unit tests (Vitest) for the pure helper functions
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
 
-**One-time Supabase setup beyond `.env.local`**: a few features (postseason search +
-real team logos, review likes, reporting a review, account deletion) need a SQL
-migration run once against the Supabase project — it's not tracked in this repo (see
-"Schema not tracked in this repo" in `docs/context/architecture.md`). Everything else
-works without it; those specific features degrade gracefully until it's run.
+Supabase schema changes live in `supabase/migrations/` — see that folder's
+`README.md` for how to apply them, and how to replay the full chain locally against
+a throwaway Docker-based Postgres (`npx supabase start && npx supabase db reset`).
 
 ## Project structure
 
 - `app/page.tsx` — home feed (live now, popular this week, fight cards, upcoming)
-- `app/browse/page.tsx` — search + sport-filter match grid (mock `Match` data)
+- `app/browse/page.tsx` — search + sport-filter match grid, mixing mock and real/live
+  matches with status/sort/tag filters
 - `app/search/page.tsx` — search over the real NBA/NFL/MLB game archive, backed by
   `app/api/games/search/route.ts` + `lib/queries/games.ts`
-- `app/diary/page.tsx` — signed-in user's logged matches (auth-gated)
+- `app/diary/page.tsx` — signed-in user's logged matches, with sort/filter + a
+  per-sport breakdown (auth-gated)
 - `app/matches/[id]/page.tsx` — match detail: community rating, your rating, fan
-  reviews (real reviews from `ratings` merged above the mock seed reviews)
+  reviews, and (for live matches) a live chat + rating-pulse chart
 - `app/events/[id]/page.tsx` — UFC fight-card detail (a card containing several matches)
+- `app/users/[id]/page.tsx` — public profile (display name, stats, public ratings),
+  plus `/followers`/`/following` sub-pages
+- `app/activity/page.tsx` — recent ratings from everyone the signed-in user follows
+- `app/lists/page.tsx`, `app/lists/[id]/page.tsx` — user-created match lists,
+  including a system-managed per-user Watchlist
 - `app/login/page.tsx` — real Supabase Auth email/password sign-in
 - `app/settings/page.tsx` — display name, spoiler-mode toggle, sign out, delete account
+- `app/api/live/route.ts`, `app/api/matches/[id]/live/route.ts`,
+  `app/api/matches/[id]/live-activity/route.ts` — polled by the client for live
+  scores, live chat, and rating pulses
 - `lib/data.ts` — mock sports/matches/events/seed reviews for the 9-sport
-  `Match`/`Event` system (browse/matches/events/home); swap for a real sports-data API
-  later without touching the UI
+  `Match`/`Event` system (browse/matches/events/home)
+- `routes/live/` — real live-game providers (MLB Stats API; ESPN's keyless site API
+  for NBA/NFL/NHL/soccer/UFC), fanned into one feed by `all_live.ts`
 - `lib/queries/` — server-side reads against the real Supabase tables (games, teams,
-  ratings/reviews, profiles)
-- `lib/actions/` — Server Actions (auth, ratings, review likes, reports, profile,
-  game-view tracking)
+  ratings/reviews, profiles, follows, lists, live chat/rating pulses)
+- `lib/actions/` — Server Actions (auth, ratings, follows, lists, live chat/rating
+  pulses, review likes, reports, profile, game-view tracking)
+- `lib/rate-limit.ts`, `lib/redis.ts` — Upstash-backed rate limiting + caching (see
+  `docs/context/architecture.md`)
 - `lib/supabase/` — browser/server Supabase clients + auth session-refresh (see
   `proxy.ts` at the project root, Next 16's renamed `middleware.ts`)
 - `scripts/` — one-off backfill scripts that populate `nba_games`/`nfl_games`/
@@ -74,14 +92,13 @@ works without it; those specific features degrade gracefully until it's run.
 
 For the app's vision, naming decisions, design system, and deeper architecture notes,
 see [`docs/context/`](docs/context/) — `vision.md`, `design-system.md`,
-`architecture.md`, `roadmap.md`. These are auto-loaded by Claude Code via `CLAUDE.md`.
+`architecture.md`, `roadmap.md` — and [`docs/file-reference.md`](docs/file-reference.md)
+for a file-by-file map. These are auto-loaded by Claude Code via `CLAUDE.md`.
 
 ## Known next steps
 
-See `docs/context/roadmap.md` for the current list — most of what used to be listed
-here (real auth, real ratings/reviews, spoiler mode, the games/search feature, a
-settings page) has since shipped. What's actually still open: running the pending SQL
-migration mentioned above, unifying the mock and real game systems, and the mobile
-App Store / Play Store rollout (Android first via PWA + Trusted Web Activity, iOS
-later via a React Native/Expo rewrite — see the project context doc linked from
-`CLAUDE.md` for the full plan).
+See `docs/context/roadmap.md` for the current list. Broadly: unifying the mock and
+real game systems (or deciding to keep them permanently parallel), finding a real
+live-data source for tennis/F1/cricket, and the mobile App Store / Play Store rollout
+(Android first via PWA + Trusted Web Activity, iOS later via a React Native/Expo
+rewrite — see the project context doc linked from `CLAUDE.md` for the full plan).
