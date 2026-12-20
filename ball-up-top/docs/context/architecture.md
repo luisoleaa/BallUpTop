@@ -13,7 +13,8 @@ on purpose:
   profiles) are wired to these mock matches — see below — only the game/schedule data
   itself is still static.
 - The home's "Live now" section is real data across **MLB, NBA, NFL, soccer (top 5
-  European leagues + Champions League), UFC, and NHL** in one combined feed, polled
+  European leagues + Champions League), UFC, NHL, and tennis (ATP + WTA)** in one
+  combined feed, polled
   client-side every 30s from `/api/live`. Code lives in `routes/live/`: `live.ts`
   (shared `liveGame` type, id helpers, `selectLiveNow` — round-robins live games
   across sports so one sport's many simultaneous games can't monopolize the slots,
@@ -30,12 +31,25 @@ on purpose:
   competition id rather than event id, since neither `summary?event=` nor
   `scoreboard?event=` resolve a single fight/card for MMA — by-id lookup instead
   embeds the fight's UTC date in the id and queries `scoreboard?dates=` narrowly),
+  `tennis_live.ts` (same ESPN API, covering both the ATP and WTA tours; like
+  UFC, one ESPN "event" here is a tournament bundling multiple "competitions"
+  — individual matches — across one or more "groupings," so this module
+  flattens every singles-grouping competition into its own `liveGame` and
+  skips doubles groupings, whose "competitor" is a pair of athletes rather
+  than the single `liveTeam` shape every other provider assumes; unlike UFC,
+  `scoreboard?event=<competitionId>` *does* resolve a single match's parent
+  tournament, so by-id lookup only needs to know which tour to query —
+  gameIds are namespaced `<tour>-<espnCompetitionId>`, same convention
+  soccer uses for its league code. A tennis "score" is sets won, since ESPN
+  gives each set its own linescore entry rather than a single running score
+  field the way other sports do),
   `all_live.ts` (`getAllLiveGames`/`getLiveGamesByIds`, backed by a
   `Record<LiveSport, provider>` registry so a new sport is a one-line addition;
   `allSettled` so one provider failing doesn't blank the others). Real games use
   match ids namespaced `<sport>-<opaque provider id>` (`mlb-<gamePk>`,
   `nba-<espnEventId>`, `soccer-<leagueCode>-<espnEventId>`,
-  `ufc-<utcDateKey>-<espnCompetitionId>`; ratings.match_id is plain text, no FK),
+  `ufc-<utcDateKey>-<espnCompetitionId>`, `tennis-<tour>-<espnCompetitionId>`;
+  ratings.match_id is plain text, no FK),
   are adapted to `Match` by `toMatch()`, and resolve on `/matches/[id]` via
   `lib/queries/matches.ts`'s `getAnyMatch` (mock first, then provider) — so
   rating, reviews, and the diary reuse the mock-match UI. `Side.logoSport`
@@ -174,6 +188,34 @@ scores, search_count, postseason, home/visitor team abbreviations).
   direct UPDATE — no UPDATE policy on the games tables on purpose), fired from
   `GameViewTracker`'s client-mount effect, never from the page's own server render
   (Next prefetches viewport-visible `<Link>`s, which would otherwise inflate counts).
+- **Rate limiting + caching (Upstash Redis)**: `lib/redis.ts` holds a single
+  lazily-built `Redis.fromEnv()` client (`UPSTASH_REDIS_REST_URL`/`_TOKEN` in
+  `.env.example`) — built lazily, not at module load, because an eager
+  `fromEnv()` used to throw and take down every `"use server"` entrypoint
+  that transitively imports it whenever those env vars were unset; missing/
+  invalid credentials now just disable rate limiting (`getRedis()` returns
+  `null`) and the caching layer below falls through to an uncached fetch,
+  rather than crashing. `lib/rate-limit.ts`'s `checkRateLimit(bucket,
+  identifier)` wraps `@upstash/ratelimit`'s sliding-window limiter across
+  three buckets: `auth` (5/60s, IP-keyed — sign-in/sign-up in
+  `lib/actions/auth.ts`, before a user id exists), `action` (20/60s,
+  user-id-keyed — every mutating Server Action once signed in: ratings,
+  follows, lists, profile edits, reports, review likes, live chat/rating
+  pulses), and `live-api` (30/60s, IP-keyed — `/api/live`,
+  `/api/games/search`, and the per-match live/live-activity poll routes).
+  Fails open on any Redis error (logs, then allows the request) for the
+  same reason the client itself is lazy — a rate limiter going down should
+  degrade to unthrottled, not take the app down. `getClientIp()` only trusts
+  `x-forwarded-for`/`x-real-ip` when `process.env.VERCEL === "1"`, since
+  those headers are otherwise client-spoofable (tracked as a portability
+  caveat in issue #35 if the hosting target ever changes away from Vercel).
+  Separately, `routes/live/all_live.ts` uses the same Redis client as an
+  8-second cache-aside in front of the six-provider live-games fan-out (both
+  the combined feed and per-id lookups), so many simultaneous viewers
+  collapse into one upstream fetch; "upcoming"/"Preview" games are
+  deliberately never cached, mirroring `lib/match-status-cache.ts`'s own
+  choice not to cache that status, so a match going live is picked up on
+  the next poll instead of waiting out a stale cache entry.
 
 **`lib/app-store.tsx`** ties the client side together: signed-in `user` (from a
 server-side `getUser()` in `app/layout.tsx`, kept in sync with client auth events),
@@ -242,6 +284,24 @@ Dynamic route params are typed as `Promise<{ id: string }>` and awaited:
   there's no way to test a stricter one live in this environment without real risk of
   breaking pages.
 
+## Error monitoring (Sentry)
+
+`@sentry/nextjs`, wired via Next 16's stable `instrumentation.ts`
+(`register()` initializes the server/edge SDK, `onRequestError` is
+`Sentry.captureRequestError` — catches uncaught Server Component/Route
+Handler/Server Action errors automatically) and `instrumentation-client.ts`
+(browser-side `Sentry.init`). `app/error.tsx` and `app/global-error.tsx` (the
+latter newly added — previously only route-level `error.tsx` existed, nothing
+caught root-layout crashes) both call `Sentry.captureException(error)`.
+`next.config.ts` wraps its export with `withSentryConfig` (imported from the
+`@sentry/nextjs/config` subpath — not re-exported from the package root in
+this SDK version) for source-map upload. Same fail-open convention as
+`lib/redis.ts`: with `NEXT_PUBLIC_SENTRY_DSN` unset, every `Sentry.init` call
+is a no-op — the app behaves exactly as before, it just reports nothing, and
+the build still succeeds without `SENTRY_AUTH_TOKEN` (source maps just don't
+upload). Needs a real Sentry.io project + DSN to actually report anything in
+production; see `.env.example`.
+
 ## Known gotcha: `next/font/google` blank-page bug
 
 `axes` is only valid alongside `weight: "variable"`. Pairing it with fixed weights
@@ -277,8 +337,15 @@ deletion, postseason phrase search, and real team logos are all live — postsea
 rows stay `NULL`).
 
 Future schema changes: add a file to `supabase/migrations/` **and** apply it to the
-live project (by hand in the SQL editor, or via tooling). There's still no CI that
-runs these automatically.
+live project (by hand in the SQL editor, or via tooling).
+`../../.github/workflows/ci.yml`'s `migrations` job (the workflow lives at the repo
+root, one level above this `ball-up-top/` app — that's where GitHub Actions looks
+for `.github/workflows/`) now replays the whole folder against a fresh local Postgres on
+every push/PR (the same check that closed #38), but applying a migration to the
+*live* project is still a manual step — see `supabase/migrations/README.md`'s
+"Staging & rollback" section (closing #40) for the dry-run-then-backup process
+that step should follow, since the project's free Supabase tier has no
+automatic backups of its own.
 
 **Applied 2026-11-05**: `20261018000001` (`profiles.created_at`),
 `20261018000002` (`follows`), and `20261018000003` (`lists`/`list_items`) —

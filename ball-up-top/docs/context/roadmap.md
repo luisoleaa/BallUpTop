@@ -90,27 +90,29 @@ when asked to extend the app, not a to-do list to work through unprompted.
   functional. This replaces the previously-fake "Set a reminder" button on
   upcoming matches, which now really adds the match to the signed-in user's
   watchlist.
-- **Real component/integration test coverage added (12/12/2026)**:
-  `@testing-library/react`/`jest-dom`/`user-event` + a `jsdom` Vitest
-  environment (`vitest.setup.ts`). Previously every `*.test.ts` file tested
-  only pure logic. New coverage: `RateModal`'s full save/edit/delete flow
-  (quick-pick rating, live toggle, tags, review text, pre-filling from an
-  existing log, disabled states), `LoginClient`'s sign-in/sign-up form
-  (mode toggle, reason banners, `from`/reason-based redirect target
-  resolution including rejecting an unsafe `from`, server error display,
-  the post-signup "check your email" screen), and `ListDetailClient`'s
-  delete-list confirm/cancel flow and remove-from-list action (including
-  the watchlist's delete control being hidden even for its owner, and
-  non-owners seeing neither control).
+- **CI, error monitoring, backup/rollback story** (#37, #39, #40) —
+  `../../.github/workflows/ci.yml` (lives at the repo root, one level above
+  this `ball-up-top/` app) now runs lint/typecheck/test on every push/PR and
+  replays `supabase/migrations/` against a fresh local Postgres (the #38
+  check, now automated). `@sentry/nextjs` is wired via Next 16's
+  `instrumentation.ts`/`instrumentation-client.ts`, fail-open with no DSN set
+  (see `docs/context/architecture.md`'s "Error monitoring" section). The free
+  Supabase tier has no automatic backups, so `supabase/migrations/README.md`'s
+  new "Staging & rollback" section documents the manual
+  `supabase db dump --remote` snapshot step and a rollback-comment convention
+  for future destructive migrations.
 
 ## Open: unify the mock and real game systems
 
-The home "Live now" section is now wired to six real sports (MLB, NBA, NFL,
-soccer, UFC, NHL), and `/matches/<sport>-*`'s scoreboard now polls too (see
-"Done" above, 10/13/2026). Next steps:
-- **Expand to the remaining sports**: tennis, F1, and cricket stay mock — none
-  of the three have a known keyless/free live-data source the way the ESPN
-  site API covers everything else.
+The home "Live now" section is now wired to seven real sports (MLB, NBA,
+NFL, soccer, UFC, NHL, tennis), and `/matches/<sport>-*`'s scoreboard now
+polls too (see "Done" above, 10/13/2026). Next steps:
+- **F1 and cricket remain mock-only** — see the 12/12/2026 "Done" entry
+  above for what was actually found (a real F1 source exists but doesn't
+  fit the two-sided match model; cricket's endpoint shape is still
+  unconfirmed). Picking either back up means either a `Match`/`Side` model
+  change (F1) or further endpoint discovery (cricket), not just wiring in a
+  provider the way tennis was.
 - **Unify the detail page systems**: `/browse`/`/matches/[id]`/`/events/[id]` still
   use mock data only. Decide whether to keep the parallel mock system indefinitely or
   migrate home/browse to real games (tradeoff: real data vs. curated mock experience).
@@ -131,3 +133,9 @@ accounts.
 
 - A `ratingMode` stars-vs-numeric toggle (see design-system.md) — never adopted.
 - A full CSP — skipped for now, see architecture.md's PWA/hardening section.
+- Real test coverage beyond the current unit tests on pure helpers — no
+  component/integration tests yet (no testing-library installed).
+- Create the actual Sentry.io project and set `NEXT_PUBLIC_SENTRY_DSN` (+
+  `SENTRY_AUTH_TOKEN` for source maps) in `.env.local` and on Vercel — the
+  wiring from #39 is live but fails open/reports nothing until a real DSN
+  exists.

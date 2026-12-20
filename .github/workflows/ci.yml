@@ -1,0 +1,57 @@
+name: CI
+
+# `push` is scoped to the long-lived branches so a feature-branch commit
+# doesn't trigger a redundant second full run alongside the `pull_request`
+# (synchronize) run every such commit already gets -- that duplication was
+# burning through GitHub's unauthenticated release-lookup rate limit (see
+# the `migrations` job's pinned CLI version below) and doubling exposure to
+# the Supabase CLI's own `supabase start` port-binding flakiness.
+on:
+  push:
+    branches: [dev, feature/initial-app]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# The git repo root is one level above this app (ball-up-top/) -- every job
+# below needs its steps to actually run from there.
+defaults:
+  run:
+    working-directory: ball-up-top
+
+jobs:
+  test:
+    name: Lint, typecheck, test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: ball-up-top/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  migrations:
+    name: Replay Supabase migrations against a fresh database
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Pinned instead of "latest": resolving "latest" calls GitHub's
+      # release API every run, and with every push doubling as a push *and*
+      # a pull_request run (before the trigger scoping above), that was
+      # tripping the unauthenticated rate limit often enough to fail CI on
+      # unrelated PRs ("Failed to resolve latest Supabase CLI release: rate
+      # limit exceeded"). A fixed npm version resolves via npm instead, so
+      # it isn't subject to that limit. Bump deliberately when needed.
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "3.7.0"
+      - run: supabase start
+      - run: supabase db reset
+      - run: supabase stop
