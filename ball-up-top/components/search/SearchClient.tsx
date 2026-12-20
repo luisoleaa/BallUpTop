@@ -23,6 +23,7 @@ const SPORT_LABELS: Record<LiveSport, string> = {
   soccer: "Soccer",
   ufc: "UFC",
   nhl: "NHL",
+  tennis: "Tennis",
 };
 const SPORT_OPTIONS: { value: LiveSport | "all"; label: string }[] = [
   { value: "all", label: "All sports" },

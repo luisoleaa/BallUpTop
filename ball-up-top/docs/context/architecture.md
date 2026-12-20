@@ -13,7 +13,8 @@ on purpose:
   profiles) are wired to these mock matches — see below — only the game/schedule data
   itself is still static.
 - The home's "Live now" section is real data across **MLB, NBA, NFL, soccer (top 5
-  European leagues + Champions League), UFC, and NHL** in one combined feed, polled
+  European leagues + Champions League), UFC, NHL, and tennis (ATP + WTA)** in one
+  combined feed, polled
   client-side every 30s from `/api/live`. Code lives in `routes/live/`: `live.ts`
   (shared `liveGame` type, id helpers, `selectLiveNow` — round-robins live games
   across sports so one sport's many simultaneous games can't monopolize the slots,
@@ -30,12 +31,25 @@ on purpose:
   competition id rather than event id, since neither `summary?event=` nor
   `scoreboard?event=` resolve a single fight/card for MMA — by-id lookup instead
   embeds the fight's UTC date in the id and queries `scoreboard?dates=` narrowly),
+  `tennis_live.ts` (same ESPN API, covering both the ATP and WTA tours; like
+  UFC, one ESPN "event" here is a tournament bundling multiple "competitions"
+  — individual matches — across one or more "groupings," so this module
+  flattens every singles-grouping competition into its own `liveGame` and
+  skips doubles groupings, whose "competitor" is a pair of athletes rather
+  than the single `liveTeam` shape every other provider assumes; unlike UFC,
+  `scoreboard?event=<competitionId>` *does* resolve a single match's parent
+  tournament, so by-id lookup only needs to know which tour to query —
+  gameIds are namespaced `<tour>-<espnCompetitionId>`, same convention
+  soccer uses for its league code. A tennis "score" is sets won, since ESPN
+  gives each set its own linescore entry rather than a single running score
+  field the way other sports do),
   `all_live.ts` (`getAllLiveGames`/`getLiveGamesByIds`, backed by a
   `Record<LiveSport, provider>` registry so a new sport is a one-line addition;
   `allSettled` so one provider failing doesn't blank the others). Real games use
   match ids namespaced `<sport>-<opaque provider id>` (`mlb-<gamePk>`,
   `nba-<espnEventId>`, `soccer-<leagueCode>-<espnEventId>`,
-  `ufc-<utcDateKey>-<espnCompetitionId>`; ratings.match_id is plain text, no FK),
+  `ufc-<utcDateKey>-<espnCompetitionId>`, `tennis-<tour>-<espnCompetitionId>`;
+  ratings.match_id is plain text, no FK),
   are adapted to `Match` by `toMatch()`, and resolve on `/matches/[id]` via
   `lib/queries/matches.ts`'s `getAnyMatch` (mock first, then provider) — so
   rating, reviews, and the diary reuse the mock-match UI. `Side.logoSport`

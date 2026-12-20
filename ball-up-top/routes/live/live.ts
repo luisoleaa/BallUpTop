@@ -14,6 +14,7 @@ export const LIVE_SPORTS = [
   "soccer",
   "ufc",
   "nhl",
+  "tennis",
 ] as const;
 export type LiveSport = (typeof LIVE_SPORTS)[number];
 const VALID_SPORTS = new Set<LiveSport>(LIVE_SPORTS);
@@ -33,6 +34,7 @@ const GAME_ID_PATTERNS: Record<LiveSport, RegExp> = {
   nhl: /^\d+$/,
   soccer: /^[a-z]+(?:\.[a-z0-9]+)?-\d+$/,
   ufc: /^\d{8}-\d+$/,
+  tennis: /^(?:atp|wta)-\d+$/,
 };
 
 // Sports whose ESPN-CDN logo can be derived from sport+abbreviation alone
