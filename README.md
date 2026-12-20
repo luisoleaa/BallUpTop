@@ -1,4 +1,2 @@
-
-
-https://github.com/user-attachments/assets/5107c3c0-c7fe-42d5-91f3-8267b3754287
+A LetterBoxd framework app for sports. NBA, NFL, MLB, MMA, etc... all able to leave reviews, ratings, and comments on every match past or present.
 
