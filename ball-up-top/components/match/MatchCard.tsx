@@ -1,6 +1,7 @@
 // Clickable card summarizing one match: sport + status, both sides with
-// crest/name/score, and community rating. `hideScores` isn't wired to any
-// toggle yet, but the prop already works for spoiler-free mode later.
+// crest/name/score, and community rating. `hideScores` is the spoiler-free
+// mode toggle (see docs/context/design-system.md), wired in from every
+// caller's useApp().hideScores (HomeGrid, BrowseClient, SearchClient).
 import type { Match } from "@/lib/types";
 import { Card } from "../ui/Card";
 import { Crest } from "../ui/Crest";

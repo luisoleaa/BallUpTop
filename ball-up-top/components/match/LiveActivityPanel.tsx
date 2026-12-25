@@ -405,6 +405,7 @@ export function LiveActivityPanel({
                 }}
                 maxLength={240}
                 placeholder="Say something…"
+                aria-label="Live chat message"
                 className="bw-field"
                 style={{
                   flex: 1,
