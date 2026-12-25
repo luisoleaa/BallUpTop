@@ -4,7 +4,12 @@
 // passed, otherwise a <button>. Each variant has its own hover treatment,
 // see .bw-btn--* in globals.css.
 import Link from "next/link";
-import type { ReactNode, ButtonHTMLAttributes, CSSProperties } from "react";
+import type {
+  ReactNode,
+  ButtonHTMLAttributes,
+  CSSProperties,
+  Ref,
+} from "react";
 
 type Variant = "primary" | "secondary" | "ghost";
 type Size = "sm" | "md" | "lg";
@@ -15,7 +20,10 @@ const SIZE: Record<Size, CSSProperties> = {
   lg: { height: 52, padding: "0 24px", fontSize: 16 },
 };
 
-interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
+interface ButtonProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  "children"
+> {
   variant?: Variant;
   size?: Size;
   pill?: boolean;
@@ -23,6 +31,9 @@ interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "chi
   icon?: ReactNode;
   children: ReactNode;
   href?: string;
+  // Only meaningful on the <button> render path (no href) -- a React-19
+  // function component accepts ref as a plain prop, no forwardRef needed.
+  ref?: Ref<HTMLButtonElement>;
 }
 
 export function Button({
@@ -36,15 +47,32 @@ export function Button({
   disabled,
   style,
   className,
+  ref,
   ...rest
 }: ButtonProps) {
   const palette: CSSProperties = disabled
-    ? { background: "var(--surface-2)", color: "var(--text-faint)", border: "none" }
+    ? {
+        background: "var(--surface-2)",
+        color: "var(--text-faint)",
+        border: "none",
+      }
     : variant === "primary"
-    ? { background: "var(--accent)", color: "var(--accent-text)", border: "none" }
-    : variant === "secondary"
-    ? { background: "var(--surface)", color: "var(--text)", border: "1px solid var(--border)" }
-    : { background: "transparent", color: "var(--accent-strong)", border: "none" };
+      ? {
+          background: "var(--accent)",
+          color: "var(--accent-text)",
+          border: "none",
+        }
+      : variant === "secondary"
+        ? {
+            background: "var(--surface)",
+            color: "var(--text)",
+            border: "1px solid var(--border)",
+          }
+        : {
+            background: "transparent",
+            color: "var(--accent-strong)",
+            border: "none",
+          };
 
   const computed: CSSProperties = {
     ...palette,
@@ -68,7 +96,9 @@ export function Button({
       {children}
     </span>
   );
-  const cls = ["bw-btn", `bw-btn--${variant}`, className].filter(Boolean).join(" ");
+  const cls = ["bw-btn", `bw-btn--${variant}`, className]
+    .filter(Boolean)
+    .join(" ");
 
   if (href) {
     return (
@@ -80,7 +110,13 @@ export function Button({
   }
 
   return (
-    <button className={cls} style={computed} disabled={disabled} {...rest}>
+    <button
+      ref={ref}
+      className={cls}
+      style={computed}
+      disabled={disabled}
+      {...rest}
+    >
       {variant === "primary" && <ArcAccent />}
       {label}
     </button>
@@ -89,8 +125,21 @@ export function Button({
 
 function ArcAccent() {
   return (
-    <svg className="bw-btn-arc" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M2 12 Q50 -4 98 12" stroke="currentColor" strokeWidth="1.6" strokeDasharray="0.5 7" strokeLinecap="round" fill="none" vectorEffect="non-scaling-stroke" />
+    <svg
+      className="bw-btn-arc"
+      viewBox="0 0 100 14"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M2 12 Q50 -4 98 12"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeDasharray="0.5 7"
+        strokeLinecap="round"
+        fill="none"
+        vectorEffect="non-scaling-stroke"
+      />
     </svg>
   );
 }
