@@ -106,6 +106,7 @@ export async function getLiveSoccerGames(): Promise<liveGame[]> {
         `${ESPN_SOCCER}/${leagueCode}/scoreboard`,
       );
       return (data.events ?? [])
+        .filter((e) => e.competitions.length > 0)
         .map((e) => mapCompetition(leagueCode, e.id, e.competitions[0]))
         .filter((g) => g != null);
     }),
@@ -144,6 +145,7 @@ export async function getSoccerGamesById(ids: string[]): Promise<liveGame[]> {
       const { header } = await fetchJson<EspnSoccerSummary>(
         `${ESPN_SOCCER}/${leagueCode}/summary?event=${eventId}`,
       );
+      if (header.competitions.length === 0) return null;
       return mapCompetition(leagueCode, header.id, header.competitions[0]);
     }),
   );
