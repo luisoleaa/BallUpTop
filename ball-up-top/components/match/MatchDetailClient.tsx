@@ -214,14 +214,24 @@ export function MatchDetailClient({
       return;
     }
     setWatchlisting(true);
-    const result = await addToWatchlistAction(match.id);
-    setWatchlisting(false);
-    if ("error" in result) {
-      showToast(result.error);
-      return;
+    try {
+      const result = await addToWatchlistAction(match.id);
+      if ("error" in result) {
+        showToast(result.error);
+        return;
+      }
+      setOnWatchlist(true);
+      showToast("Added to your watchlist");
+    } catch (err) {
+      // addToWatchlistAction redirects to /login if the session expired
+      // mid-request -- that must propagate past this catch, not be
+      // swallowed as a generic failure toast.
+      unstable_rethrow(err);
+      console.error(err);
+      showToast("Couldn't add this to your watchlist. Try again.");
+    } finally {
+      setWatchlisting(false);
     }
-    setOnWatchlist(true);
-    showToast("Added to your watchlist");
   };
 
   const handleSave = async (log: {
