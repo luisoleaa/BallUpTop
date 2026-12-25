@@ -19,6 +19,14 @@ export default function GlobalError({
 
   return (
     <html>
+      <head>
+        <title>Error — Ball Up Top</title>
+        <meta
+          name="viewport"
+          content="width=device-width, initial-scale=1, viewport-fit=cover"
+        />
+        <meta name="theme-color" content="#0b0c0f" />
+      </head>
       <body style={{ background: "#0b0c0f", color: "#f4f5f7" }}>
         <main
           style={{
