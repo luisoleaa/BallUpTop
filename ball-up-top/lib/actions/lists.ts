@@ -92,6 +92,9 @@ export async function updateListAction(
   const trimmed = title.trim();
   if (!trimmed) return { error: "Give your list a title." };
 
+  const owned = await getOwnedList(supabase, listId, user.id);
+  if ("error" in owned) return owned;
+
   const { error } = await supabase
     .from("lists")
     .update({
@@ -151,6 +154,7 @@ export async function addToListAction(
 
   revalidatePath(`/lists/${listId}`);
   revalidatePath(`/matches/${matchId}`);
+  revalidatePath("/lists");
   return { ok: true };
 }
 
@@ -174,6 +178,7 @@ export async function removeFromListAction(
 
   revalidatePath(`/lists/${listId}`);
   revalidatePath(`/matches/${matchId}`);
+  revalidatePath("/lists");
   return { ok: true };
 }
 
