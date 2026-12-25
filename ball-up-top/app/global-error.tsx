@@ -18,7 +18,7 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html>
+    <html lang="en">
       <body style={{ background: "#0b0c0f", color: "#f4f5f7" }}>
         <main
           style={{
