@@ -3,7 +3,7 @@
 // colored monogram (abbreviation initials on a colored circle).
 import type { Side } from "@/lib/types";
 import { LogoImage, TeamLogo as RealTeamLogo } from "../search/TeamLogo";
-import { FlagBadge } from "./FlagBadge";
+import { FlagBadge, SUPPORTED_FLAGS } from "./FlagBadge";
 import { LOGOS } from "./Logos";
 
 export function Crest({ side, size = 38 }: { side: Side; size?: number }) {
@@ -41,7 +41,7 @@ export function Crest({ side, size = 38 }: { side: Side; size?: number }) {
     );
   }
 
-  if (side.flag) {
+  if (side.flag && SUPPORTED_FLAGS.has(side.flag)) {
     return (
       <div
         style={{
