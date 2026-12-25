@@ -1,7 +1,12 @@
 // Shared surface-container primitive. Renders a Next.js <Link> when `href`
 // is passed, else a <div>. `tone="accent"` is the lime-tinted variant.
 import Link from "next/link";
-import type { ReactNode, CSSProperties, HTMLAttributes } from "react";
+import type {
+  AnchorHTMLAttributes,
+  ReactNode,
+  CSSProperties,
+  HTMLAttributes,
+} from "react";
 
 interface CardProps extends HTMLAttributes<HTMLDivElement> {
   padding?: number | string;
@@ -24,7 +29,11 @@ export function Card({
   const toneStyle: CSSProperties =
     tone === "accent"
       ? { background: "var(--accent-soft)", border: "1px solid var(--accent)" }
-      : { background: "var(--surface)", border: "1px solid var(--border)", boxShadow: "var(--shadow)" };
+      : {
+          background: "var(--surface)",
+          border: "1px solid var(--border)",
+          boxShadow: "var(--shadow)",
+        };
 
   const computed: CSSProperties = {
     ...toneStyle,
@@ -35,11 +44,21 @@ export function Card({
   };
 
   const lift = hoverable ?? !!href;
-  const cls = [lift ? "bw-card" : "", className].filter(Boolean).join(" ").trim() || undefined;
+  const cls =
+    [lift ? "bw-card" : "", className].filter(Boolean).join(" ").trim() ||
+    undefined;
 
   if (href) {
+    // rest is typed for a div (CardProps extends HTMLAttributes<HTMLDivElement>)
+    // but applies equally well to an anchor at runtime -- cast to satisfy Link's
+    // AnchorHTMLAttributes prop type.
     return (
-      <Link href={href} className={cls} style={computed}>
+      <Link
+        href={href}
+        className={cls}
+        style={computed}
+        {...(rest as AnchorHTMLAttributes<HTMLAnchorElement>)}
+      >
         {children}
       </Link>
     );
