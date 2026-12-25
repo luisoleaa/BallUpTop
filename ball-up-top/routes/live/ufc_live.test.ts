@@ -81,6 +81,55 @@ describe("mapFight", () => {
     expect(g.note).toBe("Round 3 · 3:26");
   });
 
+  it("scores a draw as D for both fighters when no competitor won", () => {
+    const g = mustMap(
+      "UFC 332: Silva vs. Wang",
+      fight("post", {
+        competitors: [
+          {
+            id: "2504639",
+            winner: false,
+            athlete: { displayName: "Court McGee", shortName: "C. McGee" },
+          },
+          {
+            id: "5290958",
+            winner: false,
+            athlete: { displayName: "Eric Nolan", shortName: "E. Nolan" },
+          },
+        ],
+      }),
+    );
+    expect(g.away.score).toBe("D");
+    expect(g.home.score).toBe("D");
+  });
+
+  it("scores a no contest as NC for both fighters, distinct from a draw", () => {
+    const g = mustMap(
+      "UFC 332: Silva vs. Wang",
+      fight("post", {
+        status: {
+          period: 1,
+          displayClock: "1:14",
+          type: { state: "post", shortDetail: "No Contest" },
+        },
+        competitors: [
+          {
+            id: "2504639",
+            winner: false,
+            athlete: { displayName: "Court McGee", shortName: "C. McGee" },
+          },
+          {
+            id: "5290958",
+            winner: false,
+            athlete: { displayName: "Eric Nolan", shortName: "E. Nolan" },
+          },
+        ],
+      }),
+    );
+    expect(g.away.score).toBe("NC");
+    expect(g.home.score).toBe("NC");
+  });
+
   it("derives a 3-letter abbreviation from the fighter's surname", () => {
     const g = mustMap("UFC 332: Silva vs. Wang", fight("pre"));
     expect(g.away.abbr).toBe("MCGEE".slice(0, 3));
