@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import {
   getLiveChatMessages,
   getLiveRatingPulses,
@@ -39,6 +40,7 @@ export async function GET(
     return Response.json({ status, messages, pulses });
   } catch (error) {
     console.error(`GET /api/matches/${id}/live-activity failed`, error);
+    Sentry.captureException(error);
     return Response.json(
       { error: "Failed to fetch live activity" },
       { status: 500 },

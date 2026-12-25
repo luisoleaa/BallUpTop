@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { getAllLiveGames } from "@/routes/live/all_live";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
@@ -12,6 +13,7 @@ export async function GET() {
     return Response.json({ games });
   } catch (error) {
     console.error("GET /api/live failed", error);
+    Sentry.captureException(error);
     return Response.json(
       { error: "Failed to fetch live games" },
       { status: 500 },
