@@ -92,6 +92,11 @@ export async function updateListAction(
   const trimmed = title.trim();
   if (!trimmed) return { error: "Give your list a title." };
 
+  const owned = await getOwnedList(supabase, listId, user.id);
+  if ("error" in owned) return owned;
+  if (owned.list.is_watchlist)
+    return { error: "Your watchlist can't be renamed." };
+
   const { error } = await supabase
     .from("lists")
     .update({
@@ -186,12 +191,14 @@ export async function addToWatchlistAction(
   if ("error" in result) return result;
   const { supabase, user } = result;
 
-  let { data: watchlist } = await supabase
+  const lookup = await supabase
     .from("lists")
     .select("id")
     .eq("user_id", user.id)
     .eq("is_watchlist", true)
     .maybeSingle();
+  if (lookup.error) return { error: lookup.error.message };
+  let watchlist = lookup.data;
 
   if (!watchlist) {
     const { data: created, error: createError } = await supabase
